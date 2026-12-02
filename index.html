@@ -1310,12 +1310,31 @@ function renderRecurringList() {
       <div class="exp-right">
         <div class="exp-amount-out">${fmtEuro(r.amount)}</div>
         <div class="freq-badge">${FREQ_LABELS[r.freq]}</div>
-        <button class="exp-del" onclick="deleteRecurring(${r.id})">−</button>
+        <button class="exp-del" onclick="deleteRecurring('${r.id}')">−</button>
       </div>
     </div>`;
   }).join('');
 }
-function deleteRecurring(id) { state.recurring=state.recurring.filter(r=>r.id!==id); save(); renderRecurringList(); toast('Ricorrente eliminato'); }
+function deleteRecurring(id) {
+  const rec = state.recurring.find(
+    r => String(r.id) === String(id)
+  );
+  if (!rec) return;
+
+  showModal(
+    'Elimina ricorrente',
+    'Vuoi eliminare "' + rec.desc + '"?',
+    'Elimina',
+    function() {
+      state.recurring = state.recurring.filter(
+        r => String(r.id) !== String(id)
+      );
+      save();
+      renderRecurringList();
+      toast('Ricorrente eliminato');
+    }
+  );
+}
 function applyRecurringPayments() {
   const today = new Date();
   let applied = 0;
