@@ -1,0 +1,19 @@
+{
+  "name": "Spese 3.0",
+  "short_name": "Spese",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f4fa",
+  "theme_color": "#141b32",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
