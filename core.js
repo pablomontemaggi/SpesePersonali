@@ -1,9 +1,12 @@
-﻿// Formato condiviso da app e Apps Script.
+// Formato condiviso da app e Apps Script.
+const BACKUP_VERSION = 3;
 const BACKUP_FORMAT = 'spese-personali';
 const FILE_LIMIT = 8 * 1024 * 1024;
 const DEFAULT_CATS = ['Casa','Auto','Cibo & Ristoranti','Vestiti','Viaggi','Salute','Spesa','Cura personale','Trasporti','Abbonamenti','Regali','Sport','Intrattenimento'];
 const DEFAULT_INC_CATS = ['Stipendio','Freelance','Affitto percepito','Rimborso','Regalo ricevuto','Altro'];
-const FREQ_LABELS = { weekly: 'Settimanale', monthly: 'Mensile', biannual: 'Ogni 6 mesi', annual: 'Annuale' };
+const LEGACY_FREQUENCIES = { weekly: 'Settimanale', monthly: 'Mensile', biannual: 'Ogni 6 mesi', annual: 'Annuale' };
+const FREQ_LABELS = {...LEGACY_FREQUENCIES, fortnightly:'Ogni due settimane', bimonthly:'Ogni due mesi', quarterly:'Trimestrale'};
+const MONTH_INTERVALS = {monthly:1,bimonthly:2,quarterly:3,biannual:6,annual:12};
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const pad = value => String(value).padStart(2, '0');
@@ -89,15 +92,18 @@ function normalizeState(input, base = {}, legacy = false) {
     const item = {
       id: legacy && row.id == null ? null : identifier(row.id, label + ' ID'),
       date: dateValue(row.date, label + ' data', legacy),
-      desc: textValue(row.desc, label + ' descrizione'),
+      desc: textValue(row.desc ?? '', label + ' descrizione', true),
       category: textValue(row.category, label + ' categoria', false, 500),
       amount: money(row.amount, label + ' importo'),
       type,
       note: textValue(row.note ?? '', label + ' nota', true)
     };
+    item.subcategory = textValue(row.subcategory ?? '', label + ' sottocategoria', true, 500);
     item.method = textValue(row.method ?? '', label + ' metodo', true, 500);
     if (row.occurrenceDate != null) item.occurrenceDate = dateValue(row.occurrenceDate, label + ' scadenza');
     if (row.recurringId != null) item.recurringId = identifier(row.recurringId, label + ' ricorrenza');
+    if (row.installmentPayment === true) item.installmentPayment = true;
+    if (row.settlementPlanId != null) item.settlementPlanId = identifier(row.settlementPlanId, label+' estinzione piano');
     return item;
   }), legacy, 'movimento');
   const rawRecurring = get('recurring', []);
@@ -106,7 +112,9 @@ function normalizeState(input, base = {}, legacy = false) {
     const label = 'ricorrente ' + (index + 1);
     requireData(record(row) && own(FREQ_LABELS, row.freq), label + ' frequenza');
     const day = legacy && typeof row.day === 'string' && /^\d+$/.test(row.day) ? Number(row.day) : row.day;
-    requireData(Number.isInteger(day) && day >= 1 && day <= (row.freq === 'weekly' ? 7 : 28), label + ' giorno');
+    const firstDue = row.firstDue == null ? null : dateValue(row.firstDue,label+' prima scadenza');
+    requireData(firstDue || own(LEGACY_FREQUENCIES,row.freq),label+' prima scadenza');
+    requireData(Number.isInteger(day) && day >= 1 && day <= (firstDue ? 31 : row.freq === 'weekly' ? 7 : 28), label + ' giorno');
     const createdOn = legacy && !own(row, 'createdOn') && typeof row.createdAt === 'string' && !validDay(row.createdAt) && Number.isFinite(Date.parse(row.createdAt))
       ? localDay(new Date(row.createdAt)) : dateValue(row.createdOn ?? (legacy ? row.createdAt : undefined), label + ' inizio');
     const rec = {
@@ -116,6 +124,29 @@ function normalizeState(input, base = {}, legacy = false) {
       freq: row.freq, day, category: textValue(row.category, label + ' categoria', false, 500),
       createdOn, lastApplied: row.lastApplied == null ? null : dateValue(row.lastApplied, label + ' ultima scadenza', legacy)
     };
+    if (firstDue) {
+      rec.firstDue = firstDue;
+      rec.endDue = row.endDue ? dateValue(row.endDue,label+' fine') : '';
+      rec.lastDay = row.lastDay ?? false;
+      requireData(typeof rec.lastDay==='boolean' && (!rec.endDue || rec.endDue>=firstDue),label+' fine o ultimo giorno');
+    }
+    if (row.installments != null) {
+      const plan=row.installments;
+      requireData(record(plan) && firstDue && row.freq==='monthly',label+' piano rateale');
+      const {count,paid}=plan;
+      requireData(Number.isInteger(count) && count>=2 && count<=600 &&
+        Number.isInteger(paid) && paid>=0 && paid<count,label+' numero rate');
+      const advance=money(plan.advance ?? 0,label+' anticipo',true);
+      const finalAmount=plan.finalAmount == null ? null : money(plan.finalAmount,label+' ultima rata');
+      const cents=Math.round(rec.amount*100)*(count-1)+Math.round((finalAmount??rec.amount)*100)+Math.round(advance*100);
+      requireData(Number.isSafeInteger(cents),label+' totale piano rateale');
+      rec.installments={count,paid,advance,finalAmount};
+      if (plan.closedOn != null) rec.installments.closedOn=dateValue(plan.closedOn,label+' data estinzione');
+      rec.endDue=monthlyOccurrence(firstDue,count-paid-1);
+    }
+    rec.registration = row.registration ?? 'automatic';
+    requireData(['automatic','confirm'].includes(rec.registration),label+' registrazione');
+    rec.remindOn = row.remindOn ? dateValue(row.remindOn,label+' promemoria') : '';
     rec.paused = row.paused ?? false;
     requireData(typeof rec.paused === 'boolean', label + ' sospensione');
     rec.method = textValue(row.method ?? '', label + ' metodo', true, 500);
@@ -124,7 +155,7 @@ function normalizeState(input, base = {}, legacy = false) {
       rec.createdAt = row.createdAt;
     }
     // Il vecchio motore poteva serializzare la mezzanotte locale come il giorno prima.
-    if (legacy && !own(row,'createdOn') && rec.lastApplied && !scheduled(rec, rec.lastApplied)) {
+    if (legacy && !firstDue && !own(row,'createdOn') && rec.lastApplied && !scheduled(rec, rec.lastApplied)) {
       const after = nextDay(rec.lastApplied);
       if (validDay(after) && after > createdOn && scheduled(rec, after)) rec.lastApplied = after;
     }
@@ -132,6 +163,13 @@ function normalizeState(input, base = {}, legacy = false) {
   }), legacy, 'ricorrente');
   const cats = categories('categories', DEFAULT_CATS);
   const incCats = categories('incCategories', DEFAULT_INC_CATS);
+  const rawSubcategories = get('subcategories', {});
+  requireData(record(rawSubcategories), 'sottocategorie');
+  const subcategories = Object.fromEntries(Object.entries(rawSubcategories).map(([name, values]) => {
+    requireData(Array.isArray(values) && values.length <= 5000, 'elenco sottocategorie');
+    return [textValue(name, 'categoria', false, 500), [...new Set(values.map(value => textValue(value, 'sottocategoria', false, 500)))]];
+  }));
+  const preferredMethod = textValue(get('preferredMethod', ''), 'metodo preferito', true, 500);
   const currentType = get('currentType', 'expense');
   requireData(currentType === 'expense' || currentType === 'income', 'tipo selezionato');
   const selectedCat = textValue(get('selectedCat', ''), 'categoria selezionata', true, 500);
@@ -139,6 +177,8 @@ function normalizeState(input, base = {}, legacy = false) {
   const autoBackup = get('autoBackup', false);
   requireData(typeof autoBackup === 'boolean', 'backup automatico');
   const methods = categories('methods', ['Contanti','Carta','Bonifico']);
+  const showIncome = get('showIncome', expenses.some(row => row.type === 'income'));
+  requireData(typeof showIncome === 'boolean', 'modalità movimenti');
   const theme = get('theme','auto');
   requireData(['auto','light','dark'].includes(theme), 'tema');
   const rawBudgets = get('budgets', {});
@@ -146,15 +186,44 @@ function normalizeState(input, base = {}, legacy = false) {
   const budgets = Object.fromEntries(Object.entries(rawBudgets).map(([name,value]) => [
     textValue(name,'categoria budget',false,500), money(value,'budget categoria',true)
   ]));
+  const rawOverrides = get('budgetOverrides', {});
+  requireData(record(rawOverrides), 'eccezioni budget');
+  const budgetOverrides = Object.fromEntries(Object.entries(rawOverrides).map(([month, limits]) => {
+    requireData(validMonth(month) && record(limits), 'mese di budget');
+    return [month, Object.fromEntries(Object.entries(limits).map(([category, amount]) =>
+      [textValue(category, 'categoria budget', true, 500), money(amount, 'limite mensile', true)]))];
+  }));
+  const rawTemplates = get('quickTemplates', []);
+  requireData(Array.isArray(rawTemplates) && rawTemplates.length<=100, 'spese rapide');
+  const quickTemplates = uniqueIds(rawTemplates.map(template=>{
+    requireData(record(template), 'spesa rapida');
+    return {
+      id:identifier(template.id,'ID spesa rapida'),
+      name:textValue(template.name,'nome spesa rapida',false,120),
+      amount:money(template.amount,'importo spesa rapida'),
+      category:textValue(template.category,'categoria spesa rapida',false,500),
+      subcategory:textValue(template.subcategory ?? '','sottocategoria spesa rapida',true,500),
+      method:textValue(template.method ?? '','metodo spesa rapida',true,500),
+      desc:textValue(template.desc ?? '','descrizione spesa rapida',true)
+    };
+  }),false,'spesa rapida');
   const rawGoals = get('goals', []);
   requireData(Array.isArray(rawGoals), 'elenco obiettivi');
   const goals = uniqueIds(rawGoals.map(goal => {
     requireData(record(goal), 'obiettivo');
     return {id:identifier(goal.id,'ID obiettivo'), name:textValue(goal.name,'nome obiettivo',false,500),
-      target:money(goal.target,'traguardo'), saved:money(goal.saved,'accantonato',true)};
+      target:money(goal.target,'traguardo'), saved:money(goal.saved,'accantonato',true),
+      targetDate:goal.targetDate?dateValue(goal.targetDate,'data obiettivo'):''};
   }), false, 'obiettivo');
+  const showCalendar=get('showCalendar',true);
+  const showMonthlyTrend=get('showMonthlyTrend',true);
+  requireData(typeof showCalendar==='boolean' && typeof showMonthlyTrend==='boolean','visibilit\u00e0 calendario e andamento');
+  const showForecast=get('showForecast',true);
+  requireData(typeof showForecast==='boolean','previsione fine mese');
+  const showGoals=get('showGoals',goals.length>0);
+  requireData(typeof showGoals==='boolean','visibilit\u00e0 obiettivi');
   return {
-    schema: 3, methods, theme, budgets, goals,
+    schema: 3, showGoals, showForecast, showCalendar, showMonthlyTrend, methods, theme, budgets, goals, showIncome, subcategories, preferredMethod, budgetOverrides, quickTemplates,
     expenses, categories: cats, incCategories: incCats, customEmoji, recurring,
     monthlyBudget: money(get('monthlyBudget', 0), 'budget', true),
     currentType, selectedCat: (currentType === 'expense' ? cats : incCats).includes(selectedCat) ? selectedCat : '',
@@ -167,15 +236,15 @@ function parseBackup(text, base = {}, allowLegacy = true) {
   try { input = JSON.parse(text.replace(/^\uFEFF/, '')); }
   catch (_) { throw new Error('Il file non contiene JSON valido.'); }
   if (record(input) && (own(input,'format') || own(input,'version') || own(input,'data'))) {
-    requireData(input.format === BACKUP_FORMAT && [1,2].includes(input.version) && record(input.data), 'formato o versione del backup');
+    requireData(input.format === BACKUP_FORMAT && [1,2,BACKUP_VERSION].includes(input.version) && record(input.data), 'formato o versione del backup');
     requireData(typeof input.exportDate === 'string' && Number.isFinite(Date.parse(input.exportDate)), 'data del backup');
     for (const key of ['expenses','categories','incCategories','customEmoji','recurring','monthlyBudget','currentType','selectedCat','recSelectedCat','autoBackup']) {
       requireData(own(input.data, key), 'campo ' + key);
     }
-    if (input.version === 2) {
+    if (input.version >= 2) {
       for (const key of ['methods','theme','budgets','goals']) requireData(own(input.data,key), 'campo ' + key);
     }
-    return { data: normalizeState(input.data), legacy: false };
+    return {data:normalizeState(input.data),legacy:false,exportDate:input.exportDate,version:input.version};
   }
   requireData(allowLegacy, 'serve un backup completo di Spese');
   if (record(input) && own(input,'schema')) {
@@ -185,16 +254,20 @@ function parseBackup(text, base = {}, allowLegacy = true) {
   return { data: normalizeState(Array.isArray(input) ? { expenses: input } : input, base, true), legacy: true };
 }
 function backupText(data) {
-  return JSON.stringify({ format: BACKUP_FORMAT, version: 2, exportDate: new Date().toISOString(), data });
+  return JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, exportDate: new Date().toISOString(), data });
 }
 
 
-const STORAGE_KEY = 'spese_v3';
-const RECOVERY_KEY = 'spese_v3_pre_ripristino';
+const LEGACY_STORAGE_KEY = 'spese_v2';
+const PREVIOUS_STORAGE_KEY = 'spese_v3';
+const STORAGE_KEY = 'spese_v4';
+const previousArchive = () => localStorage.getItem(PREVIOUS_STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
+const RECOVERY_KEY = 'spese_v4_pre_ripristino';
 const MIGRATION_KEY = 'spese_v3_originale_25';
 const $ = id => document.getElementById(id);
 let state = normalizeState({ expenses: [] });
 let persistedRaw = null;
+let archivePresent = false;
 let damagedRaw = null;
 let readOnly = false;
 let cloudTimer;
@@ -203,7 +276,8 @@ const stored = () => localStorage.getItem(STORAGE_KEY);
 function load() {
   try {
     persistedRaw = stored();
-    const raw = persistedRaw ?? localStorage.getItem('spese_v2');
+    const raw = persistedRaw ?? previousArchive();
+    archivePresent = raw !== null;
     damagedRaw = raw;
     state = raw === null ? normalizeState({ expenses: [] }) : parseBackup(raw).data;
     damagedRaw = null;
@@ -224,7 +298,7 @@ async function commit(change, protect = false, expected = persistedRaw, automati
     const raw = JSON.stringify(next);
     if (raw === expected && !protect) return false;
     if (localStorage.getItem(MIGRATION_KEY) === null) {
-      const original = expected ?? localStorage.getItem('spese_v2');
+      const original = expected ?? previousArchive();
       if (original !== null) {
         let version;
         try { version = JSON.parse(original)?.schema; } catch (_) {}
@@ -237,6 +311,7 @@ async function commit(change, protect = false, expected = persistedRaw, automati
     }
     localStorage.setItem(STORAGE_KEY, raw);
     persistedRaw = raw;
+    archivePresent = true;
     state = next;
     damagedRaw = null;
     readOnly = false;
@@ -263,10 +338,10 @@ function downloadJSON(text, prefix) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 function exportJSON() {
-  if (!readOnly) downloadJSON(backupText(normalizeState(state)), 'spese_3.0');
+  if (!readOnly) downloadJSON(backupText(normalizeState(state)), 'spese_4.0');
   else {
     try {
-      const raw = stored() ?? localStorage.getItem('spese_v2');
+      const raw = stored() ?? previousArchive();
       if (raw !== null) downloadJSON(raw, 'spese_archivio_originale');
     } catch (error) { toast(error.message, 6000); }
   }
@@ -285,10 +360,7 @@ function reviewRestore(raw) {
   const before = persistedRaw;
   const backup = parseBackup(raw, state);
   const data = backup.data;
-  const details = data.expenses.length + ' movimenti' + (backup.legacy
-    ? '. Il file è in formato precedente. Le impostazioni e i ricorrenti assenti dal file restano quelli del dispositivo.'
-    : ', ' + data.recurring.length + ' ricorrenti, categorie, budget e preferenze.');
-  showModal('Ripristina backup', details + ' L’archivio corrente verrà sostituito dopo aver salvato una copia locale di recupero.', 'Ripristina', async () => {
+  showRestorePreview(backup,state,async () => {
     if (!(await commit(() => data, true, before, false, true))) return;
     clearTimeout(cloudTimer);
     refreshData();
@@ -312,7 +384,37 @@ function clearAll() {
     toast('Movimenti eliminati. Copia di recupero disponibile.');
   });
 }
+function monthlyOccurrence(firstDue, months, lastDay = false) {
+  const first=civil(firstDue);
+  const target=new Date(first);
+  target.setUTCMonth(first.getUTCMonth()+months+1,0);
+  if (!lastDay) target.setUTCDate(Math.min(target.getUTCDate(),first.getUTCDate()));
+  return utcDay(target);
+}
+function anchoredDueDates(rec, through, limit) {
+  const end = rec.endDue && rec.endDue < through ? rec.endDue : through;
+  if (rec.paused || end < rec.firstDue || (rec.lastApplied && end <= rec.lastApplied)) return [];
+  const first = civil(rec.firstDue);
+  const after = rec.lastApplied && rec.lastApplied >= rec.firstDue ? civil(rec.lastApplied) : null;
+  const throughDate = civil(end);
+  const days = rec.freq==='weekly' ? 7 : rec.freq==='fortnightly' ? 14 : 0;
+  const months = MONTH_INTERVALS[rec.freq];
+  const elapsedMonths = after ? (after.getUTCFullYear()-first.getUTCFullYear())*12+after.getUTCMonth()-first.getUTCMonth() : 0;
+  let index = !after ? 0 : days ? Math.floor((after-first)/(86400000*days))+1 : Math.floor(elapsedMonths/months);
+  const due = [];
+  while (due.length < limit) {
+    const date = new Date(first);
+    if (days) date.setUTCDate(first.getUTCDate()+index*days);
+    else if (index>0) date.setTime(civil(monthlyOccurrence(rec.firstDue,index*months,rec.lastDay)).getTime());
+    if (date > throughDate) break;
+    if (!after || date>after) due.push(utcDay(date));
+    index++;
+  }
+  return due;
+}
 function getDueDates(rec, today, limit = 366) {
+  if (rec.installments?.closedOn) return [];
+  if (rec.firstDue) return anchoredDueDates(rec,today,limit);
   const start = rec.lastApplied && rec.lastApplied > rec.createdOn ? rec.lastApplied : rec.createdOn;
   const due = [];
   if (rec.paused || start >= today) return due;
@@ -336,17 +438,36 @@ function getDueDates(rec, today, limit = 366) {
   }
   return due;
 }
+function pendingRecurringPayments(rows, today = localDay()) {
+  return rows.flatMap(rec => {
+    if (rec.registration!=='confirm' || rec.remindOn>today) return [];
+    const [date] = getDueDates(rec,today,1);
+    return date ? [{rec,date}] : [];
+  }).sort((a,b)=>a.date.localeCompare(b.date));
+}
+function recurringAmountForDate(rec, date) {
+  return rec.installments && date===rec.endDue ? rec.installments.finalAmount??rec.amount : rec.amount;
+}
+function recurringPaymentKey(id, date) { return JSON.stringify([id,date]); }
+function registerRecurringPayment(draft, rec, date, amount, recorded) {
+  const key = recurringPaymentKey(rec.id,date);
+  const exists = recorded ? recorded.has(key) : draft.expenses.some(row=>row.recurringId===rec.id && (row.occurrenceDate??row.date)===date);
+  if (exists) return false;
+  recorded?.add(key);
+  draft.expenses.push({id:genId(),desc:rec.desc,amount,date,category:rec.category,
+    note:rec.registration==='confirm'?'':'Automatico',type:'expense',recurringId:rec.id,occurrenceDate:date,method:rec.method,installmentPayment:Boolean(rec.installments)});
+  return true;
+}
 async function applyRecurringPayments(today = localDay()) {
-  if (readOnly || !state.recurring.some(rec => getDueDates(rec, today, 1).length)) return;
+  if (readOnly || !state.recurring.some(rec => rec.registration!=='confirm' && getDueDates(rec, today, 1).length)) return;
   let applied = 0;
   const changed = await commit(draft => {
-    const existing = new Set(draft.expenses.filter(row => row.recurringId).map(row => JSON.stringify([row.recurringId, row.occurrenceDate ?? row.date])));
+    const recorded = new Set(draft.expenses.filter(row=>row.recurringId).map(row=>recurringPaymentKey(row.recurringId,row.occurrenceDate??row.date)));
     for (const rec of draft.recurring) {
-      const due = getDueDates(rec, today);
+      if (rec.registration==='confirm') continue;
+      const due = getDueDates(rec,today);
       for (const date of due) {
-        if (existing.has(JSON.stringify([rec.id, date]))) continue;
-        draft.expenses.push({ id: genId(), desc: rec.desc, amount: rec.amount, date, category: rec.category, note: 'Automatico', type: 'expense', recurringId: rec.id, occurrenceDate: date, method: rec.method });
-        applied++;
+        if (registerRecurringPayment(draft,rec,date,recurringAmountForDate(rec,date),recorded)) applied++;
       }
       if (due.length) rec.lastApplied = due[due.length - 1];
     }

@@ -18,11 +18,9 @@ function updateCloudStatus(){
   if(!$('google-status'))return;
   $('google-status').textContent=(liveToken()?'Google connesso. ':'Google scollegato o sessione scaduta. ')+cloudMessage;
   $('google-backup-receipt').textContent=backupReceipt;
-  $('google-sheet-receipt').textContent=sheetReceipt;
   const history=$('google-history');
   history.innerHTML=options(remoteHistory.map(file=>[file.id,file.name]),history.value);
   $('google-folder').textContent=cloud.folder?.name??'Da scegliere';
-  $('google-sheet').textContent=cloud.sheet?.name??'Da scegliere';
   for(const control of document.querySelectorAll('[data-google]')){
     control.disabled=cloudBusy||oauthBusy||
       (control.dataset.action==='authorize'?!googleReady:control.dataset.action!=='prepare-google'&&!liveToken());
@@ -38,12 +36,11 @@ function renderCloud(){
     cloudButton('Collega o rinnova Google','authorize')+cloudButton('Scollega sessione','disconnect-google')+'</div>'+
     '<p role="status" id="google-status" class="sub"></p>'+
     '<div class="row"><span>Cartella Drive · <strong id="google-folder"></strong></span>'+cloudButton('Scegli cartella','pick-folder')+'</div>'+
-    '<div class="row"><span>Foglio · <strong id="google-sheet"></strong></span>'+cloudButton('Scegli foglio','pick-sheet')+'</div>'+
-    '<div class="actions">'+cloudButton('Salva e verifica in Drive','backup-now')+cloudButton('Aggiorna e verifica Sheets','sheet-now')+'</div>'+
-    '<p id="google-backup-receipt" class="sub"></p><p id="google-sheet-receipt" class="sub"></p>'+
-    '<label class="check"><input type="checkbox" name="autoBackup" '+(state.autoBackup?'checked':'')+'> Backup e aggiornamento automatici con app aperta e Google collegato</label>'+
-    '<div class="actions">'+cloudButton('Carica storico 3.0','load-history')+cloudButton('Scegli JSON precedente da Drive','pick-legacy')+'</div>'+
-    '<label>Storico backup 3.0<select id="google-history"></select></label>'+
+    '<div class="actions">'+cloudButton('Salva e verifica in Drive','backup-now')+'</div>'+
+    '<p id="google-backup-receipt" class="sub"></p>'+
+    '<label class="check"><input type="checkbox" name="autoBackup" '+(state.autoBackup?'checked':'')+'> Backup Drive automatico con app aperta e Google collegato</label>'+
+    '<div class="actions">'+cloudButton('Carica storico Drive','load-history')+cloudButton('Scegli JSON precedente da Drive','pick-legacy')+'</div>'+
+    '<label>Storico backup Drive<select id="google-history"></select></label>'+
     '<div class="actions">'+cloudButton('Scarica copia verificata','download-cloud')+cloudButton('Ripristina copia verificata','restore-cloud')+'</div>';
 }
 document.addEventListener('submit',event=>{
@@ -191,7 +188,7 @@ function driveQuery(query, fields, pageToken=''){
 }
 function backupQuery(folder){
   requireData(folder&&idPattern.test(folder.id),'scegli una cartella Drive');
-  return "'"+folder.id+"' in parents and trashed = false and appProperties has { key='format' and value='spese30' }";
+  return "'"+folder.id+"' in parents and trashed = false and (appProperties has { key='format' and value='spese30' } or appProperties has { key='format' and value='spese40' })";
 }
 async function readRemote(meta){
   requireData(meta.size&&Number(meta.size)<=FILE_LIMIT,'dimensione della copia Drive');
@@ -220,8 +217,8 @@ async function saveDrive(snapshot,folder=cloud.folder){
     hash=await digest(raw);
     const mark='spese_'+genId().replace(/-/g,'');
     const stamp=new Date().toISOString().replaceAll(':','-');
-    const metadata={name:'Spese-3.0_'+stamp+'.json',mimeType:'application/json',parents:[folder.id],
-      appProperties:{format:'spese30',stateHash,sha256:hash}};
+    const metadata={name:'Spese-4.0_'+stamp+'.json',mimeType:'application/json',parents:[folder.id],
+      appProperties:{format:'spese40',stateHash,sha256:hash}};
     const body=['--'+mark,'Content-Type: application/json; charset=UTF-8','',JSON.stringify(metadata),'--'+mark,
       'Content-Type: application/json; charset=UTF-8','',raw,'--'+mark+'--',''].join('\r\n');
     file=await request('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,appProperties',
@@ -286,16 +283,14 @@ function scheduleCloud(){
   clearTimeout(cloudTimer);
   if(readOnly||!state.autoBackup||!liveToken()||!navigator.onLine||document.visibilityState!=='visible'||!cloud.folder)return;
   const snapshot=normalizeState(state);
-  const key=JSON.stringify([snapshot,cloud.folder,cloud.sheet]);
+  const key=JSON.stringify([snapshot,cloud.folder]);
   if(key===lastAuto)return;
   cloudTimer=setTimeout(async()=>{
     if(!liveToken()||!navigator.onLine||document.visibilityState!=='visible'||readOnly)return;
     if(cloudBusy||oauthBusy){scheduleCloud();return;}
     const done=await onceCloud(async()=>{
-      backupReceipt='';if(cloud.sheet)sheetReceipt='';
-      backupReceipt=await saveDrive(snapshot);
-      if(cloud.sheet)sheetReceipt=await syncSheet(snapshot);
-    });
+      backupReceipt='';
+      backupReceipt=await saveDrive(snapshot);    });
     if(done)lastAuto=key;
   },8000);
 }
@@ -311,15 +306,10 @@ function getCloudCopy(restore){
 const cloudActions={
   'prepare-google':prepareGoogle,authorize,'disconnect-google':()=>disconnectGoogle(),
   'pick-folder':async()=>{await pickFile('folder');scheduleCloud();},
-  'pick-sheet':async()=>{await pickFile('sheet');scheduleCloud();},
   'pick-legacy':()=>pickFile('legacy'),
   'backup-now':()=>onceCloud(async()=>{
     requireData(!readOnly,'archivio locale bloccato');
     backupReceipt='';backupReceipt=await saveDrive(normalizeState(state));
-  }),
-  'sheet-now':()=>onceCloud(async()=>{
-    requireData(!readOnly,'archivio locale bloccato');
-    sheetReceipt='';sheetReceipt=await syncSheet(normalizeState(state));
   }),
   'load-history':()=>onceCloud(readHistory),
   'download-cloud':()=>getCloudCopy(false),'restore-cloud':()=>getCloudCopy(true)
