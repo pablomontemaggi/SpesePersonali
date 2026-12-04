@@ -1,5 +1,5 @@
 
-const VERSION='spese40-4';
+const VERSION='spese40-5';
 const PREFIX='spese-v4:'+self.registration.scope+':';
 const CACHE=PREFIX+VERSION;
 const root=new URL(self.registration.scope);

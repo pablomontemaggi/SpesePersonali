@@ -152,7 +152,7 @@ function entryList(rows,edit=true) {
     const nominal=row.type==='income'?'+':'−';
     return '<article class="row"><div class="entry-label"><h3>'+h(privacyActive ? (row.subcategory || row.category) : (row.desc || row.subcategory || row.category))+'</h3><p class="sub">'+
       h([row.date.split('-').reverse().join('/'),[categoryEmoji(row.category),row.category,row.subcategory].filter(Boolean).join(' '),row.method,privacyActive?'':row.note].filter(Boolean).join(' \u00b7 '))+'</p></div><span class="total '+row.type+'">'+nominal+fmt(row.amount)+'</span>'+
-      (edit?iconButton(editIcon,'Modifica movimento','edit-entry',row.id):'')+'</article>';
+      (edit?iconButton('&#8943;','Modifica movimento','edit-entry',row.id):'')+'</article>';
   }).join('')+'</div>';
 }
 function budgetLine(label, value, max) {
