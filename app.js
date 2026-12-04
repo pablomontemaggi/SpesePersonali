@@ -262,7 +262,7 @@ function home() {
     (variation?'<p class="month-comparison">'+h(variation)+'</p>':'')+
     (state.showIncome?'<div class="metrics"><div class="metric">Entrate<strong>'+fmt(income)+'</strong></div>'+
       '<div class="metric">Saldo<strong>'+fmt(income-expense)+'</strong></div></div>':'')+
-    button('+ Aggiungi spesa','edit-entry','','primary hero-action')+'</section>'+
+    button(state.showIncome?'+ Aggiungi movimento':'+ Aggiungi spesa','edit-entry','','primary hero-action')+'</section>'+
     (limits.total || catBudgets.length ? card('Budget',
       (limits.total?budgetLine('Budget mensile',expense,limits.total):'')+
       catBudgets.map(([name,limit])=>budgetLine(h(name),sum(expenses.filter(row=>row.category===name)),limit)).join('')):'')+
@@ -326,7 +326,7 @@ function entries() {
   const methods=[...new Set([...state.methods,...state.expenses.map(row=>row.method).filter(Boolean)])];
   const subs=[...new Set([...Object.values(state.subcategories).flat(),...state.expenses.map(row=>row.subcategory).filter(Boolean)])].sort();
   const expanded=Boolean(filter.from||filter.to||filter.subcategory||filter.kind||filter.minimum||filter.maximum||filter.sort);
-  return heading('Movimenti',button('+ Aggiungi spesa','edit-entry','','primary'))+
+  return heading('Movimenti',button(state.showIncome?'+ Aggiungi movimento':'+ Aggiungi spesa','edit-entry','','primary'))+
     '<section class="card stack" aria-label="Filtri"><div class="fields">'+input('q','Cerca',filter.q,'type="search" placeholder="Cerca movimento"')+
     monthSelect('month',filter.month,true)+(state.showIncome?select('type','Tipo',[['','Tutti'],...typeOptions],filter.type):'')+
     select('category','Categoria',[['','Tutte'],...cats.map(name=>[name,categoryLabel(name)])],filter.category)+
@@ -366,7 +366,7 @@ function editEntry(id, duplicate = false, template = null) {
   if (id&&!original) return;
   const row=duplicate?null:original;
   const item=original??(template?{...template,type:'expense',date:today(),note:''}:null)??{desc:'',note:'',amount:'',date:today(),type:'expense',method:state.preferredMethod,category:state.currentType==='expense'?state.selectedCat:''};
-  const form=openForm(row?'Modifica movimento':duplicate?'Duplica movimento':'Nuova spesa',
+  const form=openForm(row?'Modifica movimento':duplicate?'Duplica movimento':state.showIncome?'Nuovo movimento':'Nuova spesa',
     '<div class="expense-amount">'+input('amount','Importo in euro',String(item.amount).replace('.',','),'required inputmode="decimal" autocomplete="off" autofocus')+'</div>'+
     (!original&&state.quickTemplates.length?'<details class="quick-templates"><summary>Spese rapide</summary>'+quickTemplateButtons()+'</details>':'')+
     '<details class="expense-calculator"><summary>Calcolatrice</summary><label>Somma o sottrai importi<input id="calc-expression" inputmode="text" maxlength="160" placeholder="12,50 + 8,90 + 4,60"></label>'+
@@ -388,7 +388,7 @@ function editEntry(id, duplicate = false, template = null) {
       if (row) draft.expenses[draft.expenses.findIndex(e=>e.id===id)]=next;
       else draft.expenses.push(next);
       draft.currentType=v.type; draft.selectedCat=v.category;
-    },row?'Salva modifiche':'Salva spesa');
+    },row?'Salva modifiche':state.showIncome?'Salva movimento':'Salva spesa');
   if(!form)return;
   const equation = $('calc-expression');
   const status = $('calc-status');
