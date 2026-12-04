@@ -15,6 +15,7 @@ const pairs = values => values.map(value=>[value,value]);
 const select = (name,label,values,actual) => '<label>'+label+'<select name="'+name+'">'+options(values,actual)+'</select></label>';
 const input = (name,label,value='',attrs='') => '<label>'+label+'<input name="'+name+'" value="'+h(value)+'" '+attrs+'></label>';
 const button = (label,action,id='',style='') => '<button type="button" class="'+style+'" data-action="'+action+'" data-id="'+h(id)+'">'+label+'</button>';
+const iconButton = (icon,label,action,id) => '<button type="button" class="icon-action" data-action="'+action+'" data-id="'+h(id)+'" aria-label="'+h(label)+'" title="'+h(label)+'"><span aria-hidden="true">'+icon+'</span></button>';
 const amountInput = (name,label,value='',zero=false) => input(name,label,value,'required type="number" step="0.01" min="'+(zero?'0':'0.01')+'" max="999999999" inputmode="decimal"');
 const card = (title,content) => '<section class="card stack"><h2>'+title+'</h2>'+content+'</section>';
 const empty = label => '<p class="sub">'+label+'</p>';
@@ -144,7 +145,7 @@ function entryList(rows,edit=true) {
     const nominal=row.type==='income'?'+':'−';
     return '<article class="row"><div class="entry-label"><h3>'+h(privacyActive ? (row.subcategory || row.category) : (row.desc || row.subcategory || row.category))+'</h3><p class="sub">'+
       h([row.date.split('-').reverse().join('/'),[categoryEmoji(row.category),row.category,row.subcategory].filter(Boolean).join(' '),row.method,privacyActive?'':row.note].filter(Boolean).join(' \u00b7 '))+'</p></div><span class="total '+row.type+'">'+nominal+fmt(row.amount)+'</span>'+
-      (edit?button('Modifica','edit-entry',row.id):'')+'</article>';
+      (edit?iconButton('&#9998;','Modifica movimento','edit-entry',row.id):'')+'</article>';
   }).join('')+'</div>';
 }
 function budgetLine(label, value, max) {
@@ -523,7 +524,7 @@ function installmentCard() {
     const shortDate = date=>date.split('-').reverse().join('/');
     const progress = closedOn?'Estinto il '+shortDate(closedOn):status.paid+' di '+status.count+' rate pagate';
     const due = !closedOn && status.next ? (rec.paused?'Sospeso':'Prossima '+shortDate(status.next))+' \u00b7 '+fmt(recurringAmountForDate(rec,status.next)) : '';
-    const controls = button('Modifica','edit-installment',rec.id)+(closedOn?'':
+    const controls = iconButton('&#9998;','Modifica piano rateale','edit-installment',rec.id)+(closedOn?'':
       button(rec.paused?'Riprendi':'Sospendi','pause-installment',rec.id)+(status.remaining?button('Estingui piano','settle-installment',rec.id):''));
     const details = [
       ['Pagato',fmt(status.paidCents/100)],
@@ -665,7 +666,7 @@ function plans() {
   const pending=pendingRecurringPayments(state.recurring);
   const repeats=state.recurring.filter(r=>!r.installments).map(r=>'<article class="row"><div class="entry-label"><h3>'+h(r.desc)+'</h3><p class="sub">'+
     h((r.registration==='confirm'?'Da confermare - ':'')+FREQ_LABELS[r.freq]+' \u00b7 '+fmt(r.amount)+' \u00b7 '+r.category+(r.paused?' \u00b7 Sospeso':''))+'</p></div><div class="actions">'+
-    button('Modifica','edit-rec',r.id)+button(r.paused?'Riprendi':'Sospendi','pause-rec',r.id)+'</div></article>').join('');
+    iconButton('&#9998;','Modifica ricorrente','edit-rec',r.id)+button(r.paused?'Riprendi':'Sospendi','pause-rec',r.id)+'</div></article>').join('');
   const goals=state.showGoals?state.goals.map(goal=>{
     const remaining=Math.max(0,Math.round(goal.target*100)-Math.round(goal.saved*100));
     const now=today();
@@ -678,7 +679,7 @@ function plans() {
       '<p class="sub">'+fmt(goal.saved)+' accantonati su '+fmt(goal.target)+'</p>'+bar(goal.saved,goal.target)+
       (deadline?'<p class="sub">Obiettivo entro il '+h(deadline.split('-').reverse().join('/'))+'</p>':'')+
       (estimate?empty(estimate):'')+
-      '<div class="actions">'+button('Aggiungi risparmio','add-goal-savings',goal.id)+button('Modifica','edit-goal',goal.id)+'</div></article>';
+      '<div class="actions">'+button('Aggiungi risparmio','add-goal-savings',goal.id)+iconButton('&#9998;','Modifica obiettivo','edit-goal',goal.id)+'</div></article>';
   }).join(''):'';
   const limits = limitsForMonth(periods.month);
   const budgets=Object.entries(limits.categories).filter(([,amount])=>amount>0).map(([name,value])=>'<div class="row"><span>'+h(name)+'</span><strong>'+fmt(value)+'</strong></div>').join('');
@@ -977,8 +978,15 @@ function editLists() {
 function listSettings() {
   return ['categories','incCategories','methods'].map((key,i)=>
     '<details><summary>'+['Categorie uscite','Categorie entrate','Metodi di pagamento'][i]+'</summary><div class="list">'+
-    state[key].map(name=>'<div class="row"><span>'+h([key==='methods'?'':categoryEmoji(name),name].filter(Boolean).join(' '))+'</span>'+
-      button('Modifica','rename-list',JSON.stringify([key,name]))+(key==='categories'?button('Sottocategorie','edit-subcategories',name):'')+button('Rimuovi','remove-list',JSON.stringify([key,name]))+'</div>').join('')+'</div></details>').join('');
+    state[key].map(name=>'<div class="row settings-list-row"><span>'+h([key==='methods'?'':categoryEmoji(name),name].filter(Boolean).join(' '))+'</span>'+
+      '<div class="settings-list-actions">'+iconButton('&#9998;','Modifica '+name,'rename-list',JSON.stringify([key,name]))+
+      iconButton('&#8943;','Altre azioni per '+name,'list-actions',JSON.stringify([key,name]))+'</div></div>').join('')+'</div></details>').join('');
+}
+function showListActions(id) {
+  const [key,name]=JSON.parse(id);
+  showDialog(name,'<div class="actions">'+
+    (key==='categories'?button('Sottocategorie','edit-subcategories',name):'')+
+    button('Rimuovi','remove-list',id,'danger')+button('Chiudi','close')+'</div>');
 }
 function renameList(id) {
   const [key,name]=JSON.parse(id);
@@ -1197,7 +1205,7 @@ const actions={
   },
   'reset-filters':()=>{Object.keys(filter).forEach(key=>filter[key]='');refreshData();},
   'edit-budget':editBudget,'edit-goal':editGoal,'add-goal-savings':addGoalSavings,'delete-goal':id=>removeItem('goals',id,'obiettivo'),
-  'edit-subcategories':editSubcategories,'edit-lists':editLists,'rename-list':renameList,'remove-list':removeList,export:exportJSON,recovery:downloadRecovery,
+  'edit-subcategories':editSubcategories,'edit-lists':editLists,'rename-list':renameList,'list-actions':showListActions,'remove-list':removeList,export:exportJSON,recovery:downloadRecovery,
   original:()=>{const legacy=localStorage.getItem(MIGRATION_KEY);
     const current=stored();
     let schema;

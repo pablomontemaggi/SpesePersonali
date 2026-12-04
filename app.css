@@ -301,3 +301,23 @@ input[type="date"]::-webkit-date-and-time-value { min-width:0; text-align:start;
   background:var(--card);
 }
 .update-banner h2 { font-size:1rem; }
+
+button.icon-action {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+button.icon-action:hover, button.icon-action:focus-visible { background: var(--soft); }
+.settings-list-row { flex-wrap: nowrap; gap: 4px; }
+.settings-list-row > span { flex: 1; overflow-wrap: anywhere; }
+.settings-list-actions { display: flex; flex: none; }
+.installment-actions:has(.icon-action) { display: flex; flex-wrap: wrap; align-items: center; }
