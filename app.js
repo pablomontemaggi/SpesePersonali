@@ -16,6 +16,9 @@ const select = (name,label,values,actual) => '<label>'+label+'<select name="'+na
 const input = (name,label,value='',attrs='') => '<label>'+label+'<input name="'+name+'" value="'+h(value)+'" '+attrs+'></label>';
 const button = (label,action,id='',style='') => '<button type="button" class="'+style+'" data-action="'+action+'" data-id="'+h(id)+'">'+label+'</button>';
 const iconButton = (icon,label,action,id) => '<button type="button" class="icon-action" data-action="'+action+'" data-id="'+h(id)+'" aria-label="'+h(label)+'" title="'+h(label)+'"><span aria-hidden="true">'+icon+'</span></button>';
+const editIcon = '<i class="edit-sliders" aria-hidden="true"><i></i><i></i><i></i></i>';
+const mobileLayout = matchMedia('(max-width: 540px)');
+const rowMenu = (label,buttons) => '<details class="row-menu"><summary class="icon-action" aria-label="'+h(label)+'" title="'+h(label)+'"><span aria-hidden="true">&#8943;</span></summary><div class="row-menu-items">'+buttons+'</div></details>';
 const amountInput = (name,label,value='',zero=false) => input(name,label,value,'required type="number" step="0.01" min="'+(zero?'0':'0.01')+'" max="999999999" inputmode="decimal"');
 const card = (title,content) => '<section class="card stack"><h2>'+title+'</h2>'+content+'</section>';
 const empty = label => '<p class="sub">'+label+'</p>';
@@ -42,10 +45,14 @@ function toast(message, duration = 3500) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(()=>$('toast').hidden=true,duration);
 }
-function showDialog(title, body) {
+function showDialog(title, body, editing = false) {
+  const modal = $('modal');
+  modal.classList.toggle('editing', editing);
   $('modal-title').textContent=title;
   $('modal-content').innerHTML=body;
-  if (!$('modal').open) $('modal').showModal();
+  if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
+  if (editing && mobileLayout.matches) modal.querySelector('.modal-back').focus({preventScroll:true});
 }
 function confirmDialog(title,content,label,action) {
   showDialog(title,'<div class="stack">'+content+'<div class="actions">'+button('Annulla','close')+
@@ -80,7 +87,7 @@ function openForm(title, content, submit, saveLabel = 'Salva') {
     return null;
   }
   const expected = persistedRaw;
-  showDialog(title,'<form class="stack">'+content+'<div class="actions"><button class="primary">'+h(saveLabel)+'</button>'+button('Annulla','close')+'</div></form>');
+  showDialog(title,'<form class="stack">'+content+'<div class="actions"><button class="primary">'+h(saveLabel)+'</button>'+button('Annulla','close')+'</div></form>',true);
   const form=$('modal-content').querySelector('form');
   form.onsubmit=async event=>{
     event.preventDefault();
@@ -145,7 +152,7 @@ function entryList(rows,edit=true) {
     const nominal=row.type==='income'?'+':'−';
     return '<article class="row"><div class="entry-label"><h3>'+h(privacyActive ? (row.subcategory || row.category) : (row.desc || row.subcategory || row.category))+'</h3><p class="sub">'+
       h([row.date.split('-').reverse().join('/'),[categoryEmoji(row.category),row.category,row.subcategory].filter(Boolean).join(' '),row.method,privacyActive?'':row.note].filter(Boolean).join(' \u00b7 '))+'</p></div><span class="total '+row.type+'">'+nominal+fmt(row.amount)+'</span>'+
-      (edit?iconButton('&#9998;','Modifica movimento','edit-entry',row.id):'')+'</article>';
+      (edit?iconButton(editIcon,'Modifica movimento','edit-entry',row.id):'')+'</article>';
   }).join('')+'</div>';
 }
 function budgetLine(label, value, max) {
@@ -368,7 +375,7 @@ function editEntry(id, duplicate = false, template = null) {
   const row=duplicate?null:original;
   const item=original??(template?{...template,type:'expense',date:today(),note:''}:null)??{desc:'',note:'',amount:'',date:today(),type:'expense',method:state.preferredMethod,category:state.currentType==='expense'?state.selectedCat:''};
   const form=openForm(row?'Modifica movimento':duplicate?'Duplica movimento':state.showIncome?'Nuovo movimento':'Nuova spesa',
-    '<div class="expense-amount">'+input('amount','Importo in euro',String(item.amount).replace('.',','),'required inputmode="decimal" autocomplete="off" autofocus')+'</div>'+
+    '<div class="expense-amount">'+input('amount','Importo in euro',String(item.amount).replace('.',','),'required inputmode="decimal" autocomplete="off"')+'</div>'+
     (!original&&state.quickTemplates.length?'<details class="quick-templates"><summary>Spese rapide</summary>'+quickTemplateButtons()+'</details>':'')+
     '<details class="expense-calculator"><summary>Calcolatrice</summary><label>Somma o sottrai importi<input id="calc-expression" inputmode="text" maxlength="160" placeholder="12,50 + 8,90 + 4,60"></label>'+
     '<button id="calc-apply" type="button">Usa il totale</button><p id="calc-status" class="sub" role="status"></p></details>'+
@@ -440,7 +447,7 @@ function editEntry(id, duplicate = false, template = null) {
   form.elements.category.onchange = () => syncSelection();
   form.elements.type.onchange=syncCategories;
   syncCategories();
-  form.elements.amount.focus();
+  if (!mobileLayout.matches) form.elements.amount.focus();
 }
 function quickTemplateButtons() {
   return '<div class="actions">'+state.quickTemplates.map(template=>
@@ -487,7 +494,7 @@ function confirmRecurring(id) {
       current.lastApplied=date;
       current.remindOn='';
     },'Registra spesa');
-  form?.elements.amount.focus();
+  if (!mobileLayout.matches) form?.elements.amount.focus();
 }
 async function postponeRecurring(id) {
   const changed=await commit(draft=>{
@@ -524,7 +531,7 @@ function installmentCard() {
     const shortDate = date=>date.split('-').reverse().join('/');
     const progress = closedOn?'Estinto il '+shortDate(closedOn):status.paid+' di '+status.count+' rate pagate';
     const due = !closedOn && status.next ? (rec.paused?'Sospeso':'Prossima '+shortDate(status.next))+' \u00b7 '+fmt(recurringAmountForDate(rec,status.next)) : '';
-    const controls = iconButton('&#9998;','Modifica piano rateale','edit-installment',rec.id)+(closedOn?'':
+    const controls = iconButton(editIcon,'Modifica piano rateale','edit-installment',rec.id)+(closedOn?'':
       button(rec.paused?'Riprendi':'Sospendi','pause-installment',rec.id)+(status.remaining?button('Estingui piano','settle-installment',rec.id):''));
     const details = [
       ['Pagato',fmt(status.paidCents/100)],
@@ -666,7 +673,7 @@ function plans() {
   const pending=pendingRecurringPayments(state.recurring);
   const repeats=state.recurring.filter(r=>!r.installments).map(r=>'<article class="row"><div class="entry-label"><h3>'+h(r.desc)+'</h3><p class="sub">'+
     h((r.registration==='confirm'?'Da confermare - ':'')+FREQ_LABELS[r.freq]+' \u00b7 '+fmt(r.amount)+' \u00b7 '+r.category+(r.paused?' \u00b7 Sospeso':''))+'</p></div><div class="actions">'+
-    iconButton('&#9998;','Modifica ricorrente','edit-rec',r.id)+button(r.paused?'Riprendi':'Sospendi','pause-rec',r.id)+'</div></article>').join('');
+    rowMenu('Azioni per '+r.desc,button('Modifica','edit-rec',r.id)+button(r.paused?'Riprendi':'Sospendi','pause-rec',r.id))+'</div></article>').join('');
   const goals=state.showGoals?state.goals.map(goal=>{
     const remaining=Math.max(0,Math.round(goal.target*100)-Math.round(goal.saved*100));
     const now=today();
@@ -679,7 +686,7 @@ function plans() {
       '<p class="sub">'+fmt(goal.saved)+' accantonati su '+fmt(goal.target)+'</p>'+bar(goal.saved,goal.target)+
       (deadline?'<p class="sub">Obiettivo entro il '+h(deadline.split('-').reverse().join('/'))+'</p>':'')+
       (estimate?empty(estimate):'')+
-      '<div class="actions">'+button('Aggiungi risparmio','add-goal-savings',goal.id)+iconButton('&#9998;','Modifica obiettivo','edit-goal',goal.id)+'</div></article>';
+      '<div class="actions">'+button('Aggiungi risparmio','add-goal-savings',goal.id)+iconButton(editIcon,'Modifica obiettivo','edit-goal',goal.id)+'</div></article>';
   }).join(''):'';
   const limits = limitsForMonth(periods.month);
   const budgets=Object.entries(limits.categories).filter(([,amount])=>amount>0).map(([name,value])=>'<div class="row"><span>'+h(name)+'</span><strong>'+fmt(value)+'</strong></div>').join('');
@@ -979,14 +986,9 @@ function listSettings() {
   return ['categories','incCategories','methods'].map((key,i)=>
     '<details><summary>'+['Categorie uscite','Categorie entrate','Metodi di pagamento'][i]+'</summary><div class="list">'+
     state[key].map(name=>'<div class="row settings-list-row"><span>'+h([key==='methods'?'':categoryEmoji(name),name].filter(Boolean).join(' '))+'</span>'+
-      '<div class="settings-list-actions">'+iconButton('&#9998;','Modifica '+name,'rename-list',JSON.stringify([key,name]))+
-      iconButton('&#8943;','Altre azioni per '+name,'list-actions',JSON.stringify([key,name]))+'</div></div>').join('')+'</div></details>').join('');
-}
-function showListActions(id) {
-  const [key,name]=JSON.parse(id);
-  showDialog(name,'<div class="actions">'+
-    (key==='categories'?button('Sottocategorie','edit-subcategories',name):'')+
-    button('Rimuovi','remove-list',id,'danger')+button('Chiudi','close')+'</div>');
+      rowMenu('Azioni per '+name,button('Modifica','rename-list',JSON.stringify([key,name]))+
+        (key==='categories'?button('Sottocategorie','edit-subcategories',name):'')+
+        button('Rimuovi','remove-list',JSON.stringify([key,name]),'danger'))+'</div>').join('')+'</div></details>').join('');
 }
 function renameList(id) {
   const [key,name]=JSON.parse(id);
@@ -1079,11 +1081,11 @@ function refreshData() {
     if(button.dataset.page===page)button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   });
-  const details=[...$('main').querySelectorAll('details')].map(e=>e.open);
+  const details=[...$('main').querySelectorAll('details:not(.row-menu)')].map(e=>e.open);
   $('main').innerHTML=({home,entries,plans,stats,settings})[page]();
   if(page==='entries')renderResults();
   if(page==='settings'){
-    $('main').querySelectorAll('details').forEach((e,i)=>e.open=details[i]??false);
+    $('main').querySelectorAll('details:not(.row-menu)').forEach((e,i)=>e.open=details[i]??false);
     try { $('recovery-download').disabled=!localStorage.getItem(RECOVERY_KEY); } catch (_) {}
     updateCloudStatus();
   }
@@ -1205,7 +1207,7 @@ const actions={
   },
   'reset-filters':()=>{Object.keys(filter).forEach(key=>filter[key]='');refreshData();},
   'edit-budget':editBudget,'edit-goal':editGoal,'add-goal-savings':addGoalSavings,'delete-goal':id=>removeItem('goals',id,'obiettivo'),
-  'edit-subcategories':editSubcategories,'edit-lists':editLists,'rename-list':renameList,'list-actions':showListActions,'remove-list':removeList,export:exportJSON,recovery:downloadRecovery,
+  'edit-subcategories':editSubcategories,'edit-lists':editLists,'rename-list':renameList,'remove-list':removeList,export:exportJSON,recovery:downloadRecovery,
   original:()=>{const legacy=localStorage.getItem(MIGRATION_KEY);
     const current=stored();
     let schema;
@@ -1216,6 +1218,12 @@ const actions={
 };
 document.addEventListener('click',async event=>{
   const control=event.target.closest('button');
+  for (const menu of document.querySelectorAll('.row-menu[open]')) {
+    if (!menu.contains(event.target) || control) {
+      menu.open=false;
+      if (control && menu.contains(control)) menu.querySelector('summary').focus({preventScroll:true});
+    }
+  }
   if(!control)return;
   if(control.dataset.page){page=control.dataset.page;refreshData();window.scrollTo(0,0);}
   const action=control.dataset.action;
@@ -1274,3 +1282,14 @@ applyRecurringPayments();
 setInterval(()=>{if(document.visibilityState==='visible')applyRecurringPayments();},60000);
 preparePwa();
 
+
+if (window.visualViewport) {
+  const updateFormViewport = () => {
+    const {height, offsetTop} = window.visualViewport;
+    $('modal').style.setProperty('--form-height', height+'px');
+    $('modal').style.setProperty('--form-top', offsetTop+'px');
+  };
+  window.visualViewport.addEventListener('resize', updateFormViewport);
+  window.visualViewport.addEventListener('scroll', updateFormViewport);
+  updateFormViewport();
+}

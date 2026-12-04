@@ -302,7 +302,7 @@ input[type="date"]::-webkit-date-and-time-value { min-width:0; text-align:start;
 }
 .update-banner h2 { font-size:1rem; }
 
-button.icon-action {
+.icon-action {
   flex: none;
   display: inline-grid;
   place-items: center;
@@ -310,14 +310,65 @@ button.icon-action {
   min-inline-size: 44px;
   min-block-size: 44px;
   padding: 0;
-  border-color: transparent;
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: transparent;
   color: var(--accent);
   font-size: 1.25rem;
   line-height: 1;
 }
-button.icon-action:hover, button.icon-action:focus-visible { background: var(--soft); }
+.icon-action:hover, .icon-action:focus-visible { background: var(--soft); }
 .settings-list-row { flex-wrap: nowrap; gap: 4px; }
 .settings-list-row > span { flex: 1; overflow-wrap: anywhere; }
-.settings-list-actions { display: flex; flex: none; }
 .installment-actions:has(.icon-action) { display: flex; flex-wrap: wrap; align-items: center; }
+
+.edit-sliders { display: grid; gap: 4px; width: 17px; }
+.edit-sliders > i { position: relative; height: 1px; background: currentColor; }
+.edit-sliders > i::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 25%;
+  width: 4px;
+  height: 5px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  background: currentColor;
+}
+.edit-sliders > i:nth-child(2)::after { left: 70%; }
+.row-menu { position: relative; flex: none; }
+.row-menu > summary { cursor: pointer; list-style: none; }
+.row-menu > summary::-webkit-details-marker { display: none; }
+.row-menu[open] { z-index: 3; }
+.row-menu-items {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto auto;
+  display: grid;
+  min-inline-size: 10rem;
+  padding: 4px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.row-menu-items button { text-align: start; border: 0; background: transparent; }
+.row-menu-items button:hover { background: var(--soft); }
+.modal-back { display: none; }
+@media (max-width: 540px) {
+  body:has(dialog.editing[open]) { overflow: hidden; }
+  dialog.editing {
+    inset: var(--form-top, 0) 0 auto;
+    height: var(--form-height, 100dvh);
+    max-height: none;
+    border-radius: 0;
+    padding-top: max(12px, env(safe-area-inset-top));
+    overscroll-behavior: contain;
+  }
+  dialog.editing .modal-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  dialog.editing .modal-header h2 { margin: 0; }
+  dialog.editing .modal-back { display: inline-grid; place-items: center; flex: none; min-width: 44px; min-height: 44px; }
+}
