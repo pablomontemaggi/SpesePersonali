@@ -261,13 +261,14 @@ function home() {
   const elapsedExpenses = current ? expenses.filter(row=>row.date<=now) : expenses;
   const previous = state.expenses.filter(row=>row.type==='expense' && row.date.startsWith(previousMonth) && (!current || Number(row.date.slice(8))<=days));
   const baseline = sum(previous);
-  const variation = !privacyActive && (current||completed) && baseline ? new Intl.NumberFormat('it-IT',{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:0}).format((sum(elapsedExpenses)-baseline)/baseline)+' rispetto a '+monthName(previousMonth) : '';
+  const variation = !privacyActive && (current||completed) && baseline ? new Intl.NumberFormat('it-IT',{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:0}).format((sum(elapsedExpenses)-baseline)/baseline) : '';
+  const comparisonClass = variation.startsWith('+') ? 'month-comparison-up' : variation.startsWith('-') ? 'month-comparison-down' : '';
   const forecast = current&&state.showForecast&&!privacyActive?monthForecast(periods.month,now,rows):null;
   const monthPicker = '<div class="month-picker">'+button('&#8249;<span class="sr-only">Mese precedente</span>','step-month','-1')+
     monthSelect('period-month',periods.month)+button('&#8250;<span class="sr-only">Mese successivo</span>','step-month','1')+'</div>';
   return monthPicker+
     '<section class="hero"><h1>Spese del mese</h1><p class="balance">'+fmt(expense)+'</p>'+
-    (variation?'<p class="month-comparison">'+h(variation)+'</p>':'')+
+    (variation?'<p class="month-comparison '+comparisonClass+'">'+h(variation+' rispetto a '+monthName(previousMonth))+'</p>':'')+
     (state.showIncome?'<div class="metrics"><div class="metric">Entrate<strong>'+fmt(income)+'</strong></div>'+
       '<div class="metric">Saldo<strong>'+fmt(income-expense)+'</strong></div></div>':'')+
     button(state.showIncome?'+ Aggiungi movimento':'+ Aggiungi spesa','edit-entry','','primary hero-action')+'</section>'+
