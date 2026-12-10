@@ -517,3 +517,18 @@ button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visi
   .appearance-icon-grid .category-badge { width:27px; height:27px; }
   .appearance-icon-grid .category-badge svg { width:18px; height:18px; }
 }
+
+/* Simple manual archive settings */
+.archive-rows { display:grid; gap:0; }
+.archive-row { display:flex; align-items:center; width:100%; min-width:0; gap:12px; text-align:start; border:0; border-radius:0; padding:12px 0; background:transparent; }
+.archive-row + .archive-row { border-top:1px solid var(--line); }
+.archive-row:first-child { padding-top:6px; }
+.archive-row:last-child { padding-bottom:4px; }
+.archive-row:hover .archive-label strong { color:var(--accent); }
+.archive-icon { display:grid; place-items:center; flex:none; width:35px; height:35px; border-radius:10px; background:var(--soft); color:var(--accent); }
+.archive-icon svg { display:block; width:21px; height:21px; }
+.archive-label { display:grid; flex:1; min-width:0; gap:2px; }
+.archive-label strong { font-size:.92rem; font-weight:650; }
+.archive-label small { font-size:.76rem; font-weight:400; line-height:1.35; }
+.archive-chevron { width:18px; height:18px; flex:none; color:var(--muted); }
+.archive-file[hidden] { display:none; }

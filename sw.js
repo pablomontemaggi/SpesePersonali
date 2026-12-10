@@ -1,9 +1,9 @@
 
-const VERSION='spese40-13';
+const VERSION='spese40-14';
 const PREFIX='spese-v4:'+self.registration.scope+':';
 const CACHE=PREFIX+VERSION;
 const root=new URL(self.registration.scope);
-const shell=['index.html','app.css','core.js','google.js','app.js','manifest.webmanifest','icon.png'];
+const shell=['index.html','app.css','core.js','app.js','manifest.webmanifest','icon.png'];
 const urls=shell.map(file=>new URL(file,root).href);
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{

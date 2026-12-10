@@ -281,7 +281,6 @@ let persistedRaw = null;
 let archivePresent = false;
 let damagedRaw = null;
 let readOnly = false;
-let cloudTimer;
 const escapeHTML = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const stored = () => localStorage.getItem(STORAGE_KEY);
 function load() {
@@ -318,7 +317,6 @@ async function commit(change, protect = false, expected = persistedRaw, automati
     }
     if (protect) {
       localStorage.setItem(RECOVERY_KEY, damagedRaw ?? backupText(state));
-      if ($('recovery-download')) $('recovery-download').disabled = false;
     }
     localStorage.setItem(STORAGE_KEY, raw);
     persistedRaw = raw;
@@ -327,7 +325,6 @@ async function commit(change, protect = false, expected = persistedRaw, automati
     damagedRaw = null;
     readOnly = false;
     $('storage-warning').hidden = true;
-    if (automatic) scheduleCloud();
     return true;
   };
   try {
@@ -338,22 +335,22 @@ async function commit(change, protect = false, expected = persistedRaw, automati
     return null;
   }
 }
-function downloadJSON(text, prefix) {
+function downloadJSON(text, prefix, separator='_') {
   const url = URL.createObjectURL(new Blob([text], {type:'application/json'}));
   const a = document.createElement('a');
   a.href = url;
-  a.download = prefix + '_' + localDay() + '.json';
+  a.download = prefix + separator + localDay() + '.json';
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 function exportJSON() {
-  if (!readOnly) downloadJSON(backupText(normalizeState(state)), 'spese_4.0');
+  if (!readOnly) downloadJSON(backupText(normalizeState(state)), 'Archivio Spese', ' - ');
   else {
     try {
       const raw = stored() ?? previousArchive();
-      if (raw !== null) downloadJSON(raw, 'spese_archivio_originale');
+      if (raw !== null) downloadJSON(raw, 'Archivio Spese - Originale', ' - ');
     } catch (error) { toast(error.message, 6000); }
   }
 }
@@ -373,10 +370,8 @@ function reviewRestore(raw) {
   const data = backup.data;
   showRestorePreview(backup,state,async () => {
     if (!(await commit(() => data, true, before, false, true))) return;
-    clearTimeout(cloudTimer);
     refreshData();
-    updateCloudStatus();
-    toast('Ripristino completato. La copia precedente è nelle Impostazioni.', 5500);
+    toast('Ripristino completato. Copia di recupero disponibile in Importa archivio.', 5500);
   });
 }
 async function importFile(input) {
@@ -390,7 +385,6 @@ function clearAll() {
   const before = persistedRaw;
   showModal('Elimina tutti i movimenti', 'Verrà salvata una copia locale di recupero. Le prossime scadenze dei ricorrenti continueranno a essere registrate.', 'Elimina movimenti', async () => {
     if (!(await commit(draft => { draft.expenses = []; }, true, before, false))) return;
-    clearTimeout(cloudTimer);
     refreshData();
     toast('Movimenti eliminati. Copia di recupero disponibile.');
   });

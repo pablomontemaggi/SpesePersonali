@@ -1183,6 +1183,32 @@ function editSubcategories(id) {
       Object.defineProperty(draft.subcategories,name,{value:values.names.split(/\r?\n/).map(value=>value.trim()).filter(Boolean),enumerable:true,writable:true,configurable:true});
     });
 }
+function archiveRow(label,description,action,icon) {
+  const shapes={download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',upload:'<path d="M12 15V3m-5 5 5-5 5 5M4 16v4h16v-4"/>'};
+  return '<button type="button" class="archive-row" data-action="'+action+'"><span class="archive-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+shapes[icon]+'</svg></span><span class="archive-label"><strong>'+h(label)+'</strong><small>'+h(description)+'</small></span><svg class="archive-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>';
+}
+function archiveSettings() {
+  return '<div class="archive-rows">'+archiveRow('Scarica archivio','Salva una copia dei tuoi dati','export','download')+
+    archiveRow('Importa archivio','Ripristina i dati da un file','import-archive','upload')+
+    '</div><input id="import" class="archive-file" type="file" accept=".json,application/json" hidden>';
+}
+function pickArchiveFile() { if($('modal').open)$('modal').close(); $('import')?.click(); }
+function importArchive() {
+  let hasRecovery=false;
+  try { hasRecovery=Boolean(localStorage.getItem(RECOVERY_KEY)); } catch (_) {}
+  if(!hasRecovery){pickArchiveFile();return;}
+  showDialog('Importa archivio','<div class="stack">'+
+    button('Scegli file JSON','pick-archive','','primary')+
+    empty('È disponibile anche una copia locale dei dati precedenti.')+
+    button('Ripristina copia di recupero','restore-recovery')+
+    button('Scarica copia di recupero','recovery')+
+    button('Annulla','close')+'</div>');
+}
+function restoreRecovery() {
+  const raw=localStorage.getItem(RECOVERY_KEY);
+  if(!raw){toast('Nessuna copia di recupero disponibile.');return;}
+  reviewRestore(raw);
+}
 function settings() {
   return heading('Impostazioni')+card('Preferenze',
     '<div class="preference-group"><h3 class="settings-caption">Aspetto e preferenze</h3>'+
@@ -1198,11 +1224,7 @@ function settings() {
     card('Spese rapide',state.quickTemplates.length?'<div class="list">'+state.quickTemplates.map(template=>
       '<div class="row"><span>'+h(template.name)+'</span>'+rowMenu('Azioni per '+template.name,button('Rimuovi','delete-template',template.id,'danger'))+'</div>').join('')+'</div>':
       empty('Apri un movimento e scegli Salva come spesa rapida.'))+
-    card('Archivio locale','<div class="actions">'+button('Esporta backup JSON','export')+
-    '<button data-action="recovery" id="recovery-download">Scarica copia di recupero</button>'+
-    button('Scarica archivio originale 2.5','original')+'</div><label>Importa e ripristina un backup <input id="import" type="file" accept=".json,application/json"></label>'+
-    '<div class="danger-zone">'+button('Elimina tutti i movimenti','clear','','danger')+'</div>')+
-    card('Backup Google Drive',renderCloud())+
+    card('Archivio spese',archiveSettings())+
     card('Aggiornamenti',empty('Spese 4.0')+button('Verifica aggiornamenti','check-update'));
 }
 function refreshData() {
@@ -1221,8 +1243,6 @@ function refreshData() {
   if(page==='entries')renderResults();
   if(page==='settings'){
     $('main').querySelectorAll('details:not(.row-menu)').forEach((e,i)=>e.open=details[i]??false);
-    try { $('recovery-download').disabled=!localStorage.getItem(RECOVERY_KEY); } catch (_) {}
-    updateCloudStatus();
   }
 }
 function refreshNetwork() {
@@ -1232,7 +1252,6 @@ function refreshNetwork() {
   const status=online?'Online':'Offline';
   $('network-text').textContent=status;
   network.title=status;
-  if(navigator.onLine)scheduleCloud();
 }
 function displayWaitingUpdate() {
   const waiting=pwaRegistration?.waiting;
@@ -1347,14 +1366,8 @@ const actions={
   },
   'reset-filters':()=>{Object.keys(filter).forEach(key=>filter[key]='');refreshData();},
   'edit-budget':editBudget,'edit-goal':editGoal,'add-goal-savings':addGoalSavings,'delete-goal':id=>removeItem('goals',id,'obiettivo'),
-  'edit-subcategories':editSubcategories,'edit-lists':editLists,'rename-list':renameList,'remove-list':removeList,export:exportJSON,recovery:downloadRecovery,
-  original:()=>{const legacy=localStorage.getItem(MIGRATION_KEY);
-    const current=stored();
-    let schema;
-    try { schema=JSON.parse(current)?.schema; } catch (_) {}
-    const raw=legacy??(schema!==3?current:null)??localStorage.getItem(LEGACY_STORAGE_KEY);
-    if(raw)downloadJSON(raw,'spese_originale_25');else toast('La copia originale sarà salvata alla prima modifica dei dati migrati.');},
-  clear:clearAll
+  'edit-subcategories':editSubcategories,'edit-lists':editLists,'rename-list':renameList,'remove-list':removeList,export:exportJSON,recovery:()=>{if($('modal').open)$('modal').close();downloadRecovery();},
+  'import-archive':importArchive,'pick-archive':pickArchiveFile,'restore-recovery':restoreRecovery
 };
 document.addEventListener('click',async event=>{
   const control=event.target.closest('button');
@@ -1367,7 +1380,7 @@ document.addEventListener('click',async event=>{
   if(!control)return;
   if(control.dataset.page){page=control.dataset.page;refreshData();window.scrollTo(0,0);}
   const action=control.dataset.action;
-  if(action)try{await (actions[action]??cloudActions[action])(control.dataset.id);}
+  if(action&&own(actions,action))try{await actions[action](control.dataset.id);}
   catch(error){toast(error.message,6500);}
 });
 $('main').addEventListener('input',event=>{
@@ -1399,20 +1412,18 @@ $('main').addEventListener('change',async event=>{
   if(field.name==='showIncome'){
     if(await commit(draft=>{draft.showIncome=value==='true';})){filter.type='';refreshData();}
   }
-  if(field.name==='theme'||field.name==='autoBackup'){
-    const key=field.name;
-    await commit(draft=>{draft[key]=key==='theme'?value:field.checked;});
-    if(!state.autoBackup)clearTimeout(cloudTimer);
+  if(field.name==='theme'){
+    await commit(draft=>{draft.theme=value;});
     refreshData();
   }
 });
 window.addEventListener('storage',event=>{
-  if(event.key===STORAGE_KEY||event.key===null){load();refreshData();scheduleCloud();}
+  if(event.key===STORAGE_KEY||event.key===null){load();refreshData();}
 });
 window.addEventListener('online',refreshNetwork);
 window.addEventListener('offline',refreshNetwork);
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='visible'){applyRecurringPayments();scheduleCloud();}
+  if(document.visibilityState==='visible'){applyRecurringPayments();}
 });
 load();
 welcome=shouldShowWelcome();
