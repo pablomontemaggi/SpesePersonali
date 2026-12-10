@@ -1097,7 +1097,12 @@ function refreshData() {
   }
 }
 function refreshNetwork() {
-  $('network').textContent=navigator.onLine?'Online':'Offline';
+  const online=navigator.onLine;
+  const network=$('network');
+  network.dataset.online=String(online);
+  const status=online?'Online':'Offline';
+  $('network-text').textContent=status;
+  network.title=status;
   if(navigator.onLine)scheduleCloud();
 }
 function displayWaitingUpdate() {
