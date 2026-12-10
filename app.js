@@ -13,6 +13,7 @@ const options = (values,actual) => values.map(([value,label]) =>
   '<option value="'+h(value)+'"'+(value===actual?' selected':'')+'>'+h(label)+'</option>').join('');
 const pairs = values => values.map(value=>[value,value]);
 const select = (name,label,values,actual) => '<label>'+label+'<select name="'+name+'">'+options(values,actual)+'</select></label>';
+const visibilityToggle = (name,label,checked) => '<label class="visibility-toggle"><span>'+label+'</span><input type="checkbox" role="switch" name="'+name+'"'+(checked?' checked':'')+'></label>';
 const input = (name,label,value='',attrs='') => '<label>'+label+'<input name="'+name+'" value="'+h(value)+'" '+attrs+'></label>';
 const button = (label,action,id='',style='') => '<button type="button" class="'+style+'" data-action="'+action+'" data-id="'+h(id)+'">'+label+'</button>';
 const iconButton = (icon,label,action,id) => '<button type="button" class="icon-action" data-action="'+action+'" data-id="'+h(id)+'" aria-label="'+h(label)+'" title="'+h(label)+'"><span aria-hidden="true">'+icon+'</span></button>';
@@ -1055,10 +1056,10 @@ function editSubcategories(id) {
 function settings() {
   return heading('Impostazioni')+card('Preferenze',select('theme','Aspetto',[['auto','Come il dispositivo'],['light','Chiaro'],['dark','Scuro']],state.theme)+
     select('showIncome','Modalità',[['false','Solo spese'],['true','Entrate e spese']],String(state.showIncome))+
-    select('showCalendar','Calendario scadenze',[['true','Visibile'],['false','Nascosto']],String(state.showCalendar))+
-    select('showMonthlyTrend','Andamento mensile e dettaglio giornaliero',[['true','Visibile'],['false','Nascosto']],String(state.showMonthlyTrend))+
-    select('showForecast','Previsione di fine mese',[['true','Visibile'],['false','Nascosta']],String(state.showForecast))+
-    select('showGoals','Obiettivi di risparmio',[['false','Nascosti'],['true','Visibili']],String(state.showGoals))+
+    visibilityToggle('showCalendar','Calendario scadenze',state.showCalendar)+
+    visibilityToggle('showMonthlyTrend','Andamento mensile e dettaglio giornaliero',state.showMonthlyTrend)+
+    visibilityToggle('showForecast','Previsione di fine mese',state.showForecast)+
+    visibilityToggle('showGoals','Obiettivi di risparmio',state.showGoals)+
     select('preferredMethod','Metodo preferito',[['','Nessuno'],...pairs(state.methods)],state.preferredMethod)+
     listSettings()+button('+ Categoria o metodo','edit-lists'))+
     card('Spese rapide',state.quickTemplates.length?'<div class="list">'+state.quickTemplates.map(template=>
@@ -1250,7 +1251,7 @@ $('main').addEventListener('change',async event=>{
   }
   if(field.name==='period-year'){periods.year=value;refreshData();}
   if(['showGoals','showForecast','showCalendar','showMonthlyTrend'].includes(field.name)){
-    await commit(draft=>{draft[field.name]=value==='true';});
+    await commit(draft=>{draft[field.name]=field.checked;});
     refreshData();
   }
   if(field.name==='preferredMethod'){
