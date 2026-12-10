@@ -166,7 +166,7 @@ function appearancePicker(name='') {
   const radio=(group,value,actual,label,markup)=>'<label class="appearance-option" title="'+h(label)+'"><input type="radio" name="'+group+'" value="'+h(value)+'"'+(value===actual?' checked':'')+'><span class="appearance-choice">'+markup+'<span class="sr-only">'+h(label)+'</span></span></label>';
   const autoIcon=radio('icon','',pickedIcon,'Icona automatica','<span class="appearance-auto" aria-hidden="true">Auto</span>');
   return '<fieldset class="appearance-picker"><legend>Aspetto categoria</legend>'+
-    '<div class="appearance-preview">'+categoryBadge(name)+'<span><strong class="appearance-name">'+h(name||'Nuova categoria')+'</strong><small class="appearance-description"></small></span></div>'+
+    '<div class="appearance-preview">'+categoryBadge(name)+'<span><strong class="appearance-name">'+h(name||'Nuova categoria')+'</strong></span></div>'+
     '<details class="appearance-icons"><summary>Scegli icona</summary><div class="appearance-icon-grid">'+autoIcon+
     [...categoryIcons].map(([id,item])=>radio('icon',id,pickedIcon,item.label,categoryBadge('',{icon:id,color:pickedColor}))).join('')+'</div></details>'+
     '<div class="appearance-colors"><span class="appearance-label">Colore</span><div class="appearance-colors-grid">'+
@@ -185,8 +185,7 @@ function bindAppearance(form,originalName='') {
     field.hidden=field.disabled=list?.value==='methods';
     const name=nameInput.value.trim();
     const choice={icon:form.elements.namedItem('icon').value,color:form.elements.namedItem('color').value};
-    const resolved=categoryStyle(name,choice,originalName);
-    preview.innerHTML=categoryBadge(name,choice,originalName)+'<span><strong class="appearance-name">'+h(name||'Nuova categoria')+'</strong><small class="appearance-description">'+h(resolved.icon.label)+' · '+h(categoryTones.get(resolved.tone))+'</small></span>';
+    preview.innerHTML=categoryBadge(name,choice,originalName)+'<span><strong class="appearance-name">'+h(name||'Nuova categoria')+'</strong></span>';
     field.querySelectorAll('.appearance-icon-grid .category-badge').forEach(badge=>{
       const id=badge.closest('label').querySelector('input').value;
       badge.dataset.tone=categoryTones.has(choice.color)?choice.color:categoryIcons.get(id).tone;
