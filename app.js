@@ -13,6 +13,7 @@ const options = (values,actual) => values.map(([value,label]) =>
   '<option value="'+h(value)+'"'+(value===actual?' selected':'')+'>'+h(label)+'</option>').join('');
 const pairs = values => values.map(value=>[value,value]);
 const select = (name,label,values,actual) => '<label>'+label+'<select name="'+name+'">'+options(values,actual)+'</select></label>';
+const preferenceSelect = (name,label,values,actual,icon) => '<label class="preference-row"><span class="preference-label">'+icon+'<span>'+label+'</span></span><select name="'+name+'">'+options(values,actual)+'</select></label>';
 const visibilityToggle = (name,label,checked) => '<label class="visibility-toggle"><span>'+label+'</span><input type="checkbox" role="switch" name="'+name+'"'+(checked?' checked':'')+'></label>';
 const input = (name,label,value='',attrs='') => '<label>'+label+'<input name="'+name+'" value="'+h(value)+'" '+attrs+'></label>';
 const button = (label,action,id='',style='') => '<button type="button" class="'+style+'" data-action="'+action+'" data-id="'+h(id)+'">'+label+'</button>';
@@ -147,12 +148,12 @@ function categoryLabel(name) {
 }
 
 function categoriesFor(type) { return state[type==='income'?'incCategories':'categories']; }
-function entryList(rows,edit=true) {
+function entryList(rows,edit=true,showDate=true) {
   if (!rows.length) return empty('Nessun movimento.');
   return '<div class="list">'+rows.map(row=>{
     const nominal=row.type==='income'?'+':'−';
-    return '<article class="row"><div class="entry-label"><h3>'+h(privacyActive ? (row.subcategory || row.category) : (row.desc || row.subcategory || row.category))+'</h3><p class="sub">'+
-      h([row.date.split('-').reverse().join('/'),[categoryEmoji(row.category),row.category,row.subcategory].filter(Boolean).join(' '),row.method,privacyActive?'':row.note].filter(Boolean).join(' \u00b7 '))+'</p></div><span class="total '+row.type+'">'+nominal+fmt(row.amount)+'</span>'+
+    return '<article class="row movement-item"><span class="movement-emoji" aria-hidden="true">'+h(categoryEmoji(row.category))+'</span><div class="entry-label"><h3>'+h(privacyActive ? (row.subcategory || row.category) : (row.desc || row.subcategory || row.category))+'</h3><p class="sub">'+
+      h([showDate?row.date.split('-').reverse().join('/'):'',[row.category,row.subcategory].filter(Boolean).join(' · '),row.method,privacyActive?'':row.note].filter(Boolean).join(' \u00b7 '))+'</p></div><span class="total '+row.type+'">'+nominal+fmt(row.amount)+'</span>'+
       (edit?iconButton('&#8943;','Modifica movimento','edit-entry',row.id):'')+'</article>';
   }).join('')+'</div>';
 }
@@ -319,7 +320,7 @@ function movementGroups(rows) {
       : label;
     return '<section class="movement-group" aria-labelledby="movement-day-'+h(date)+'">'+
       '<header class="movement-day-header"><h3 id="movement-day-'+h(date)+'">'+h(dayLabel)+'</h3>'+
-      '<span class="movement-day-total">'+amounts+'</span></header>'+entryList(items)+'</section>';
+      '<span class="movement-day-total">'+amounts+'</span></header>'+entryList(items,true,false)+'</section>';
   }).join('');
 }
 function renderResults() {
@@ -335,20 +336,20 @@ function entries() {
   const cats=[...new Set([...state.categories,...(state.showIncome?state.incCategories:[]),...state.expenses.filter(row=>state.showIncome||row.type==='expense').map(row=>row.category)])].sort();
   const methods=[...new Set([...state.methods,...state.expenses.map(row=>row.method).filter(Boolean)])];
   const subs=[...new Set([...Object.values(state.subcategories).flat(),...state.expenses.map(row=>row.subcategory).filter(Boolean)])].sort();
-  const expanded=Boolean(filter.from||filter.to||filter.subcategory||filter.kind||filter.minimum||filter.maximum||filter.sort);
+  const expanded=Boolean(filter.category||filter.method||filter.type||filter.from||filter.to||filter.subcategory||filter.kind||filter.minimum||filter.maximum||filter.sort);
   return heading('Movimenti',button(state.showIncome?'+ Aggiungi movimento':'+ Aggiungi spesa','edit-entry','','primary'))+
-    '<section class="card stack" aria-label="Filtri"><div class="fields">'+input('q','Cerca',filter.q,'type="search" placeholder="Cerca movimento"')+
-    monthSelect('month',filter.month,true)+(state.showIncome?select('type','Tipo',[['','Tutti'],...typeOptions],filter.type):'')+
+    '<section class="card stack movement-filter-card" aria-label="Filtri"><div class="fields movement-filter-main">'+input('q','Cerca',filter.q,'type="search" placeholder="Cerca movimento"')+
+    monthSelect('month',filter.month,true)+'</div>'+
+    '<details class="movement-filters" '+(expanded?'open':'')+'><summary>Altri filtri</summary><div class="fields">'+(state.showIncome?select('type','Tipo',[['','Tutti'],...typeOptions],filter.type):'')+
     select('category','Categoria',[['','Tutte'],...cats.map(name=>[name,categoryLabel(name)])],filter.category)+
-    select('method','Metodo',[['','Tutti'],...pairs(methods)],filter.method)+'</div>'+
-    '<details class="movement-filters" '+(expanded?'open':'')+'><summary>Altri filtri</summary><div class="fields">'+
+    select('method','Metodo',[['','Tutti'],...pairs(methods)],filter.method)+
     input('from','Dal',filter.from,'type="date"')+input('to','Al',filter.to,'type="date"')+
     select('subcategory','Sottocategoria',[['','Tutte'],...pairs(subs)],filter.subcategory)+
     select('kind','Tipo di spesa',[['','Tutti'],['occasional','Occasionali'],['recurring','Ricorrenti'],['installment','Rate ed estinzioni']],filter.kind)+
     (privacyActive?'':input('minimum','Importo minimo',filter.minimum,'type="number" step="0.01" min="0" inputmode="decimal"')+
       input('maximum','Importo massimo',filter.maximum,'type="number" step="0.01" min="0" inputmode="decimal"')+
       select('sort','Ordina per',[['','Data (pi\u00f9 recenti)'],['amount','Importo (pi\u00f9 alto)']],filter.sort))+
-    '</div></details>'+button('Azzera filtri','reset-filters')+'</section>'+
+    '</div></details><div class="filter-footer">'+button('Azzera filtri','reset-filters')+'</div></section>'+
     '<section class="card" id="results" aria-label="Risultati"></section>';
 }
 function expenseCents(value) {
@@ -533,8 +534,8 @@ function installmentCard() {
     const shortDate = date=>date.split('-').reverse().join('/');
     const progress = closedOn?'Estinto il '+shortDate(closedOn):status.paid+' di '+status.count+' rate pagate';
     const due = !closedOn && status.next ? (rec.paused?'Sospeso':'Prossima '+shortDate(status.next))+' \u00b7 '+fmt(recurringAmountForDate(rec,status.next)) : '';
-    const controls = iconButton(editIcon,'Modifica piano rateale','edit-installment',rec.id)+(closedOn?'':
-      button(rec.paused?'Riprendi':'Sospendi','pause-installment',rec.id)+(status.remaining?button('Estingui piano','settle-installment',rec.id):''));
+    const controls = rowMenu('Azioni per '+rec.desc,button('Modifica','edit-installment',rec.id)+(closedOn?'':
+      button(rec.paused?'Riprendi':'Sospendi','pause-installment',rec.id)+(status.remaining?button('Estingui piano','settle-installment',rec.id):'')));
     const details = [
       ['Pagato',fmt(status.paidCents/100)],
       ...(!closedOn?[['Totale previsto',fmt(status.totalCents/100)],['Ultima scadenza',shortDate(rec.endDue)]]:[]),
@@ -688,7 +689,7 @@ function plans() {
       '<p class="sub">'+fmt(goal.saved)+' accantonati su '+fmt(goal.target)+'</p>'+bar(goal.saved,goal.target)+
       (deadline?'<p class="sub">Obiettivo entro il '+h(deadline.split('-').reverse().join('/'))+'</p>':'')+
       (estimate?empty(estimate):'')+
-      '<div class="actions">'+button('Aggiungi risparmio','add-goal-savings',goal.id)+iconButton(editIcon,'Modifica obiettivo','edit-goal',goal.id)+'</div></article>';
+      '<div class="actions">'+button('Aggiungi risparmio','add-goal-savings',goal.id)+rowMenu('Azioni per '+goal.name,button('Modifica','edit-goal',goal.id))+'</div></article>';
   }).join(''):'';
   const limits = limitsForMonth(periods.month);
   const budgets=Object.entries(limits.categories).filter(([,amount])=>amount>0).map(([name,value])=>'<div class="row"><span>'+h(name)+'</span><strong>'+fmt(value)+'</strong></div>').join('');
@@ -1054,21 +1055,24 @@ function editSubcategories(id) {
     });
 }
 function settings() {
-  return heading('Impostazioni')+card('Preferenze',select('theme','Aspetto',[['auto','Come il dispositivo'],['light','Chiaro'],['dark','Scuro']],state.theme)+
-    select('showIncome','Modalità',[['false','Solo spese'],['true','Entrate e spese']],String(state.showIncome))+
+  return heading('Impostazioni')+card('Preferenze',
+    '<div class="preference-group"><h3 class="settings-caption">Aspetto e preferenze</h3>'+
+    preferenceSelect('theme','Aspetto',[['auto','Come il dispositivo'],['light','Chiaro'],['dark','Scuro']],state.theme,'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>')+
+    preferenceSelect('showIncome','Modalità',[['false','Solo spese'],['true','Entrate e spese']],String(state.showIncome),'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 9h-6a3 3 0 0 0 0 6h6m-5-3h.01"/></svg>')+
+    preferenceSelect('preferredMethod','Metodo preferito',[['','Nessuno'],...pairs(state.methods)],state.preferredMethod,'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>')+'</div>'+
+    '<div class="preference-group"><h3 class="settings-caption">Visualizzazione</h3>'+
     visibilityToggle('showCalendar','Calendario scadenze',state.showCalendar)+
     visibilityToggle('showMonthlyTrend','Andamento mensile e dettaglio giornaliero',state.showMonthlyTrend)+
     visibilityToggle('showForecast','Previsione di fine mese',state.showForecast)+
-    visibilityToggle('showGoals','Obiettivi di risparmio',state.showGoals)+
-    select('preferredMethod','Metodo preferito',[['','Nessuno'],...pairs(state.methods)],state.preferredMethod)+
-    listSettings()+button('+ Categoria o metodo','edit-lists'))+
+    visibilityToggle('showGoals','Obiettivi di risparmio',state.showGoals)+'</div>')+
+    card('Categorie e metodi',listSettings()+button('+ Categoria o metodo','edit-lists'))+
     card('Spese rapide',state.quickTemplates.length?'<div class="list">'+state.quickTemplates.map(template=>
-      '<div class="row"><span>'+h(template.name)+'</span>'+button('Rimuovi','delete-template',template.id)+'</div>').join('')+'</div>':
+      '<div class="row"><span>'+h(template.name)+'</span>'+rowMenu('Azioni per '+template.name,button('Rimuovi','delete-template',template.id,'danger'))+'</div>').join('')+'</div>':
       empty('Apri un movimento e scegli Salva come spesa rapida.'))+
     card('Archivio locale','<div class="actions">'+button('Esporta backup JSON','export')+
     '<button data-action="recovery" id="recovery-download">Scarica copia di recupero</button>'+
     button('Scarica archivio originale 2.5','original')+'</div><label>Importa e ripristina un backup <input id="import" type="file" accept=".json,application/json"></label>'+
-    button('Elimina tutti i movimenti','clear','','danger'))+
+    '<div class="danger-zone">'+button('Elimina tutti i movimenti','clear','','danger')+'</div>')+
     card('Backup Google Drive',renderCloud())+
     card('Aggiornamenti',empty('Spese 4.0')+button('Verifica aggiornamenti','check-update'));
 }

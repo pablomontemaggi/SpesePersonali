@@ -38,7 +38,7 @@ function renderCloud(){
     '<div class="row"><span>Cartella Drive · <strong id="google-folder"></strong></span>'+cloudButton('Scegli cartella','pick-folder')+'</div>'+
     '<div class="actions">'+cloudButton('Salva e verifica in Drive','backup-now')+'</div>'+
     '<p id="google-backup-receipt" class="sub"></p>'+
-    '<label class="check"><input type="checkbox" name="autoBackup" '+(state.autoBackup?'checked':'')+'> Backup Drive automatico con app aperta e Google collegato</label>'+
+    visibilityToggle('autoBackup','Backup Drive automatico con app aperta e Google collegato',state.autoBackup)+
     '<div class="actions">'+cloudButton('Carica storico Drive','load-history')+cloudButton('Scegli JSON precedente da Drive','pick-legacy')+'</div>'+
     '<label>Storico backup Drive<select id="google-history"></select></label>'+
     '<div class="actions">'+cloudButton('Scarica copia verificata','download-cloud')+cloudButton('Ripristina copia verificata','restore-cloud')+'</div>';
