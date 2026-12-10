@@ -84,6 +84,17 @@ function normalizeState(input, base = {}, legacy = false) {
   requireData(record(rawEmoji), 'emoji');
   const customEmoji = Object.create(null);
   Object.keys(rawEmoji).forEach(key => { customEmoji[textValue(key,'categoria emoji',false,500)] = textValue(rawEmoji[key],'emoji',false,500); });
+  const rawAppearance = get('categoryAppearance', {});
+  requireData(record(rawAppearance), 'aspetto categorie');
+  const categoryAppearance = Object.create(null);
+  Object.keys(rawAppearance).forEach(key=>{
+    const name=textValue(key,'categoria aspetto',false,500);
+    const appearance=rawAppearance[key];
+    requireData(record(appearance),'aspetto categoria');
+    const icon=appearance.icon??'', color=appearance.color??'';
+    requireData(typeof icon==='string'&&/^[a-z0-9-]{0,40}$/.test(icon)&&typeof color==='string'&&/^[a-z0-9-]{0,40}$/.test(color),'icona o colore categoria');
+    if(icon||color)categoryAppearance[name]={icon,color};
+  });
   const expenses = uniqueIds(input.expenses.map((row, index) => {
     const label = 'movimento ' + (index + 1);
     requireData(record(row), label);
@@ -224,7 +235,7 @@ function normalizeState(input, base = {}, legacy = false) {
   requireData(typeof showGoals==='boolean','visibilit\u00e0 obiettivi');
   return {
     schema: 3, showGoals, showForecast, showCalendar, showMonthlyTrend, methods, theme, budgets, goals, showIncome, subcategories, preferredMethod, budgetOverrides, quickTemplates,
-    expenses, categories: cats, incCategories: incCats, customEmoji, recurring,
+    expenses, categories: cats, incCategories: incCats, customEmoji, categoryAppearance, recurring,
     monthlyBudget: money(get('monthlyBudget', 0), 'budget', true),
     currentType, selectedCat: (currentType === 'expense' ? cats : incCats).includes(selectedCat) ? selectedCat : '',
     recSelectedCat: cats.includes(recSelectedCat) ? recSelectedCat : '', autoBackup

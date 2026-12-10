@@ -130,21 +130,78 @@ function monthSelect(name, month, allMonths = false) {
 }
 function heading(title,action='') { return '<div class="heading"><h1>'+title+'</h1>'+action+'</div>'; }
 function sorted(rows) { return [...rows].sort((a,b)=>b.date.localeCompare(a.date)); }
-const categoryEmojis = new Map([
-  ['casa','\u{1f3e0}'], ['auto','\u{1f697}'], ['automobile','\u{1f697}'],
-  ['cibo & ristoranti','\u{1f37d}\ufe0f'], ['ristorazione','\u{1f37d}\ufe0f'], ['bar','\u2615'],
-  ['vestiti','\u{1f455}'], ['viaggi','\u2708\ufe0f'], ['salute','\u{1f49a}'],
-  ['spesa','\u{1f6d2}'], ['alimentari','\u{1f6d2}'], ['cura personale','\u{1f9f4}'],
-  ['trasporti','\u{1f68c}'], ['abbonamenti','\u{1f4f1}'], ['regali','\u{1f381}'],
-  ['sport','\u{1f3c3}'], ['intrattenimento','\u{1f3ae}'], ['svago','\u{1f3ae}'],
-  ['stipendio','\u{1f4bc}'], ['freelance','\u{1f4bb}'], ['affitto percepito','\u{1f3e0}'],
-  ['rimborso','\u{1f4b6}'], ['regalo ricevuto','\u{1f381}']
-]);
-function categoryEmoji(name) {
-  return state.customEmoji[name] || categoryEmojis.get(name.trim().toLocaleLowerCase('it-IT')) || '\u{1f3f7}\ufe0f';
+
+const categoryIcons = new Map([["tag","Altro","gray","M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01"],["home","Casa","ochre","M3 10 12 3l9 7v11h-6v-7H9v7H3z"],["car","Auto","blue","M5 17H3v-5l3-6h12l3 6v5h-2M3 12h18M7 17h10M6 17v3m12-3v3M7 14h.01M17 14h.01"],["cart","Alimentari","green","M2 3h3l3 12h11l3-8H6M9 20h.01M18 20h.01"],["utensils","Ristoranti","orange","M5 3v7a3 3 0 0 0 6 0V3M8 3v18M20 3c-4 2-5 6-5 9h5v9z"],["coffee","Bar","pink","M3 8h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM17 9h2a3 3 0 0 1 0 6h-3M5 22h13M7 3v2m5-2v2"],["shirt","Vestiti","purple","M8 3 3 6l2 6 3-1v10h8V11l3 1 2-6-5-3a4 4 0 0 1-8 0z"],["plane","Viaggi","teal","M22 2 15 22l-4-9L2 9zM22 2 11 13"],["health","Salute","red","M20.8 5.8a5.6 5.6 0 0 0-8 0L12 7l-.8-1.2a5.6 5.6 0 0 0-8 8L12 22l8.8-8.4a5.6 5.6 0 0 0 0-7.8zM5 12h4l2-3 2 6 2-3h4"],["personal","Cura personale","pink","M8 3h8v4H8zM9 7v3H6v11h12V10h-3V7M9 15h6"],["bus","Trasporti","blue","M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v12H4zM4 11h16M8 15h.01m8 0h.01M7 18v3m10-3v3"],["phone","Abbonamenti","blue","M7 2h10v20H7zM10 5h4M11 19h2"],["gift","Regali","orange","M3 8h18v4H3zM5 12h14v9H5zM12 8v13M12 8C6 8 5 2 9 3c2 0 3 3 3 5Zm0 0c6 0 7-6 3-5-2 0-3 3-3 5z"],["sport","Sport","green","M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12"],["game","Svago","purple","M8 7h8c3 0 5 3 6 8s-3 6-6 2l-2-2h-4l-2 2c-3 4-7 3-6-2s3-8 6-8zM7 10v5m-2-2h4m6-2h.01m3 2h.01"],["briefcase","Lavoro","blue","M3 7h18v14H3zM8 7V3h8v4M3 12h18m-11 0v2h4v-2"],["laptop","Freelance","teal","M5 3h14v13H5zM2 20l3-4h14l3 4z"],["money","Entrate","green","M3 5h18v14H3zM7 5v14m10-14v14M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"],["refund","Rimborsi","green","M4 7h13a4 4 0 0 1 0 8H7m1-12L4 7l4 4m0 0-4 4 4 4"],["key","Affitto","ochre","M14 4a5 5 0 1 1-4 8L3 19v2h3l2-2v-2h2l3-3"],["dog","Animali","ochre","M5 10 3 5l5 2h8l5-2-2 5v8l-5 3h-4l-5-3zM9 13h.01m6 0h.01M11 17h2"],["school","Istruzione","purple","M2 9 12 3l10 6-10 6zM6 12v6l6 3 6-3v-6m4-3v8"],["wrench","Manutenzione","gray","M21 3a6 6 0 0 1-7 8L6 21l-3-3 10-8a6 6 0 0 1 8-7z"],["fuel","Carburante","blue","M4 3h10v18H4zM6 6h6v6H6zM14 12h2v5a2 2 0 0 0 4 0V9l-3-3M2 21h14"],["bolt","Bollette","ochre","M13 2 3 14h8l-1 8 11-13h-8z"],["music","Musica","purple","M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"],["book","Libri","ochre","M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3zM12 6v15"],["movie","Cinema","purple","M3 7h18v14H3zM3 7l-1-4 18-2 1 4zM8 2l3 4m5-5 3 4"],["camera","Fotografia","gray","M3 7h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0z"],["bike","Bicicletta","teal","M8 17a4 4 0 1 0-8 0 4 4 0 0 0 8 0Zm16 0a4 4 0 1 0-8 0 4 4 0 0 0 8 0ZM4 17l5-10 4 10h-9m9 0 6-8m-8-5h4m3 2h3"],["train","Treno","blue","M6 3h12a2 2 0 0 1 2 2v12l-3 3H7l-3-3V5a2 2 0 0 1 2-2zM4 11h16M8 15h.01m8 0h.01M7 20l-2 2m12-2 2 2"],["parking","Parcheggio","blue","M3 3h18v18H3zM9 17V7h4a3 3 0 0 1 0 6H9"],["hotel","Hotel","teal","M3 8v12m18-8v8M3 17h18M7 9h5v5H7zM12 11h6a3 3 0 0 1 3 3v3H3"],["map","Escursioni","green","M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"],["globe","Internet","teal","M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM2 12h20M12 2c-5 5-5 15 0 20 5-5 5-15 0-20z"],["wifi","Connessione","blue","M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 20h.01"],["water","Acqua","teal","M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13z"],["fire","Gas","orange","M12 2c3 5 1 6 5 9l2-3c3 8 0 14-7 14-6 0-9-6-7-11l3 3c0-5 3-8 4-12z"],["leaf","Giardino","green","M20 3c1 10-3 16-11 16-5 0-7-4-5-8 3-5 9-6 16-8zM3 22l12-12"],["tools","Attrezzatura","gray","M4 3l6 6-3 3-6-6zM10 9l10 10-3 3-10-10M14 10l5-5 3 3-5 5"],["hammer","Fai da te","ochre","M2 6 7 1l6 6-2 2 11 11-3 3L8 12l-2 2z"],["pill","Farmacia","red","M5 19a6 6 0 0 1 0-8l6-6a6 6 0 0 1 8 8l-6 6a6 6 0 0 1-8 0zm3-8 5 5"],["tooth","Dentista","teal","M5 5c3-3 5-1 7-1s4-2 7 1c5 5-2 9-2 15-1 3-3 1-4-3l-1-3-1 3c-1 4-3 6-4 3 0-6-7-10-2-15z"],["baby","Bambini","pink","M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 3c2 1 2 4 0 5M8 12h.01m8 0h.01M9 16q3 3 6 0"],["people","Famiglia","pink","M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 21v-3a7 7 0 0 1 14 0v3M3 7a3 3 0 0 0 0 6m18-6a3 3 0 0 1 0 6"],["heart","Donazioni","red","M12 21 3 12a5.5 5.5 0 0 1 8-8l1 2 1-2a5.5 5.5 0 0 1 8 8z"],["bank","Banca","blue","M2 8 12 2l10 6zM4 10h16M5 10v8m5-8v8m4-8v8m5-8v8M2 21h20"],["card","Carta","blue","M2 4h20v16H2zM2 9h20M6 15h4"],["wallet","Portafoglio","green","M3 5h18v15H3zM21 10h-6a3 3 0 0 0 0 6h6m-5-3h.01"],["piggy","Risparmio","pink","M4 10c0-5 7-7 12-3l3-3v5h3v7h-3l-2 4h-3v-3h-4v3H7l-2-4H3v-3h1M10 7h3m3 4h.01"],["chart","Investimenti","green","M3 21V3m0 18h18M6 15l5-5 3 3 7-8m-5 0h5v5"],["shield","Assicurazioni","blue","M12 2 3 6v6c0 5 4 8 9 10 5-2 9-5 9-10V6zM8 12l3 3 5-6"],["receipt","Tasse e ricevute","gray","M5 3h14v19l-3-2-4 2-4-2-3 2zM8 8h8m-8 4h8m-8 4h5"],["box","Acquisti","ochre","M3 6l9-4 9 4v12l-9 4-9-4zM3 6l9 4 9-4M12 10v12"],["delivery","Spedizioni","orange","M2 4h13v13H2zM15 9h4l3 4v4h-7M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm12 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"],["calendar","Appuntamenti","purple","M3 5h18v16H3zM7 2v6m10-6v6M3 10h18M8 14h2m4 0h2"],["sparkle","Bellezza","pink","M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"],["bag","Shopping","orange","M4 7h16l2 14H2zM8 7V6a4 4 0 0 1 8 0v1"],["monitor","Tecnologia","blue","M2 3h20v14H2zM12 17v4m-6 0h12"],["clock","Tempo libero","purple","M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM12 6v6l4 2"]].map(([id,label,tone,path])=>[id,{label,tone,path}]));
+const categoryTones = new Map([["blue","Blu"],["green","Verde"],["orange","Arancione"],["red","Rosso"],["purple","Viola"],["pink","Rosa"],["teal","Turchese"],["ochre","Ocra"],["gray","Grigio"]]);
+const legacyIcon = new Map([
+  ['🏠','home'],['🏡','home'],['🚗','car'],['🚙','car'],['🍽','utensils'],['🍴','utensils'],['🍕','utensils'],['☕','coffee'],['👕','shirt'],['✈','plane'],['💚','health'],['❤️','heart'],['💊','pill'],['🛒','cart'],['🧴','personal'],['🚌','bus'],['📱','phone'],['🎁','gift'],['🏃','sport'],['🏋','sport'],['🎮','game'],['💼','briefcase'],['💻','laptop'],['💸','refund'],['💰','money'],['🏷','tag'],['🐶','dog'],['🐱','dog'],['🐾','dog'],['⛽','fuel'],['🎓','school'],['📚','book'],['🎵','music'],['🔧','wrench'],['💡','bolt'],['🚆','train'],['🚲','bike'],['💳','card'],['⚡','bolt'],['🏦','bank'],['🛍','bag'],['👶','baby'],['🌱','leaf'],['🏨','hotel']
+].map(([emoji,id])=>[emoji.replace(/\uFE0F/g,''),id]));
+const categoryAliases = [
+  [/affitto percepito|affitt|mutuo/,'key'],[/alimenta|supermercat|spesa|grocery/,'cart'],[/ristoran|ristoraz|cibo|pizz|pasti/,'utensils'],[/\bbar\b|caff|colaz/,'coffee'],[/carburant|benzina|diesel/,'fuel'],[/parchegg/,'parking'],[/auto|automobil|moto/,'car'],[/trasport|autobus|metro/,'bus'],[/treno|ferrovi/,'train'],[/bici|cicl/,'bike'],[/casa|abitaz|condomin/,'home'],[/vestit|abbigliam|scarpe/,'shirt'],[/viagg|voli|vacanz/,'plane'],[/hotel|alberg/,'hotel'],[/farmac|medicin/,'pill'],[/denti|odont/,'tooth'],[/salut|medic|visite/,'health'],[/cura personal|igiene/,'personal'],[/bellezza|parrucch/,'sparkle'],[/abbonam|telefon/,'phone'],[/regal/,'gift'],[/sport|palestr|fitness/,'sport'],[/intratten|svago|giochi/,'game'],[/stipend|lavor/,'briefcase'],[/freelance/,'laptop'],[/rimbor/,'refund'],[/animal|cane|gatt/,'dog'],[/scuol|universit|istruzion|corsi/,'school'],[/libri|lettura/,'book'],[/musica|concert/,'music'],[/cinema|film/,'movie'],[/fotograf/,'camera'],[/manutenz|riparaz/,'wrench'],[/bollett|elettric|luce/,'bolt'],[/internet|fibra/,'wifi'],[/acqua/,'water'],[/gas/,'fire'],[/giardin|piante/,'leaf'],[/bimb|bambin/,'baby'],[/famigli/,'people'],[/donaz|benefic/,'heart'],[/banca/,'bank'],[/risparm/,'piggy'],[/invest/,'chart'],[/assicur/,'shield'],[/tass|impost/,'receipt'],[/spediz/,'delivery'],[/tecnolog|computer/,'monitor'],[/shopping|acquist/,'bag'],[/entrate|ricavi/,'money']
+];
+function autoCategoryIcon(name,legacyName=name) {
+  const emoji=state.customEmoji[legacyName];
+  const mapped=typeof emoji==='string'?legacyIcon.get(emoji.replace(/\uFE0F/g,'')):null;
+  if(mapped)return mapped;
+  const lower=String(name).trim().toLocaleLowerCase('it-IT');
+  return categoryAliases.find(([pattern])=>pattern.test(lower))?.[1] || 'tag';
 }
-function categoryLabel(name) {
-  return categoryEmoji(name) + ' ' + name;
+function categoryStyle(name,choice=state.categoryAppearance[name]||{},legacyName=name) {
+  const id=categoryIcons.has(choice.icon)?choice.icon:autoCategoryIcon(name,legacyName);
+  const icon=categoryIcons.get(id);
+  return {id,icon,tone:categoryTones.has(choice.color)?choice.color:icon.tone};
+}
+function categoryBadge(name,choice,legacyName) {
+  const {icon,tone}=categoryStyle(name,choice,legacyName);
+  return '<span class="category-badge" data-tone="'+tone+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icon.path+'"/></svg></span>';
+}
+function categoryInline(name) {
+  return '<span class="category-inline">'+categoryBadge(name)+'<span>'+h(name)+'</span></span>';
+}
+function categoryLabel(name) { return name; }
+function appearancePicker(name='') {
+  const selected=state.categoryAppearance[name]||{};
+  const pickedIcon=categoryIcons.has(selected.icon)?selected.icon:'';
+  const pickedColor=categoryTones.has(selected.color)?selected.color:'';
+  const radio=(group,value,actual,label,markup)=>'<label class="appearance-option" title="'+h(label)+'"><input type="radio" name="'+group+'" value="'+h(value)+'"'+(value===actual?' checked':'')+'><span class="appearance-choice">'+markup+'<span class="sr-only">'+h(label)+'</span></span></label>';
+  const autoIcon=radio('icon','',pickedIcon,'Icona automatica','<span class="appearance-auto" aria-hidden="true">Auto</span>');
+  return '<fieldset class="appearance-picker"><legend>Aspetto categoria</legend>'+
+    '<div class="appearance-preview">'+categoryBadge(name)+'<span><strong class="appearance-name">'+h(name||'Nuova categoria')+'</strong><small class="appearance-description"></small></span></div>'+
+    '<details class="appearance-icons"><summary>Scegli icona</summary><div class="appearance-icon-grid">'+autoIcon+
+    [...categoryIcons].map(([id,item])=>radio('icon',id,pickedIcon,item.label,categoryBadge('',{icon:id,color:pickedColor}))).join('')+'</div></details>'+
+    '<div class="appearance-colors"><span class="appearance-label">Colore</span><div class="appearance-colors-grid">'+
+    radio('color','',pickedColor,'Colore automatico','<span class="appearance-auto" aria-hidden="true">Auto</span>')+
+    [...categoryTones].map(([id,label])=>radio('color',id,pickedColor,label,'<span class="appearance-swatch" data-tone="'+id+'" aria-hidden="true"></span>')).join('')+
+    '</div></div></fieldset>';
+}
+function bindAppearance(form,originalName='') {
+  if(!form)return;
+  const field=form.querySelector('.appearance-picker');
+  if(!field)return;
+  const nameInput=form.elements.namedItem('name');
+  const list=form.elements.namedItem('list');
+  const preview=field.querySelector('.appearance-preview');
+  const update=()=>{
+    field.hidden=field.disabled=list?.value==='methods';
+    const name=nameInput.value.trim();
+    const choice={icon:form.elements.namedItem('icon').value,color:form.elements.namedItem('color').value};
+    const resolved=categoryStyle(name,choice,originalName);
+    preview.innerHTML=categoryBadge(name,choice,originalName)+'<span><strong class="appearance-name">'+h(name||'Nuova categoria')+'</strong><small class="appearance-description">'+h(resolved.icon.label)+' · '+h(categoryTones.get(resolved.tone))+'</small></span>';
+    field.querySelectorAll('.appearance-icon-grid .category-badge').forEach(badge=>{
+      const id=badge.closest('label').querySelector('input').value;
+      badge.dataset.tone=categoryTones.has(choice.color)?choice.color:categoryIcons.get(id).tone;
+    });
+  };
+  field.addEventListener('change',update);
+  nameInput.addEventListener('input',update);
+  list?.addEventListener('change',update);
+  update();
+}
+function saveCategoryAppearance(draft,name,values) {
+  const icon=categoryIcons.has(values.icon)?values.icon:'';
+  const color=categoryTones.has(values.color)?values.color:'';
+  if(icon||color)draft.categoryAppearance[name]={icon,color};
+  else delete draft.categoryAppearance[name];
 }
 
 function categoriesFor(type) { return state[type==='income'?'incCategories':'categories']; }
@@ -152,7 +209,7 @@ function entryList(rows,edit=true,showDate=true) {
   if (!rows.length) return empty('Nessun movimento.');
   return '<div class="list">'+rows.map(row=>{
     const nominal=row.type==='income'?'+':'−';
-    return '<article class="row movement-item"><span class="movement-emoji" aria-hidden="true">'+h(categoryEmoji(row.category))+'</span><div class="entry-label"><h3>'+h(privacyActive ? (row.subcategory || row.category) : (row.desc || row.subcategory || row.category))+'</h3><p class="sub">'+
+    return '<article class="row movement-item">'+categoryBadge(row.category)+'<div class="entry-label"><h3>'+h(privacyActive ? (row.subcategory || row.category) : (row.desc || row.subcategory || row.category))+'</h3><p class="sub">'+
       h([showDate?row.date.split('-').reverse().join('/'):'',[row.category,row.subcategory].filter(Boolean).join(' · '),row.method,privacyActive?'':row.note].filter(Boolean).join(' \u00b7 '))+'</p></div><span class="total '+row.type+'">'+nominal+fmt(row.amount)+'</span>'+
       (edit?iconButton('&#8943;','Modifica movimento','edit-entry',row.id):'')+'</article>';
   }).join('')+'</div>';
@@ -196,15 +253,16 @@ function categoryBreakdown(rows) {
   if (!ranked.length) return empty('Nessuna spesa nel periodo.');
   const total = sum(rows.filter(row=>row.type==='expense'));
   const listed = ranked.length>5 ? [...ranked.slice(0,4),['Altre categorie',ranked.slice(4).reduce((cents,[,value])=>cents+Math.round(value*100),0)/100]] : ranked;
-  const colors = ['#155eff','#00a98b','#ed5962','#d38b00','#8c69f6'];
+  const colors = listed.map(([name])=>'var(--cat-'+categoryStyle(name).tone+')');
   let offset = 0;
   const stops = listed.map(([,value],index)=>{
     const start = offset;
     offset += value / total * 100;
-    return colors[index]+' '+start+'% '+offset+'%';
+    const gap=Math.min(.45,(offset-start)*.15);
+    return colors[index]+' '+start+'% '+(offset-gap)+'%, var(--card) '+(offset-gap)+'% '+offset+'%';
   });
   return '<div class="category-breakdown"><div class="donut" aria-hidden="true" style="--slices:conic-gradient('+stops.join(',')+')"></div>'+
-    '<ul class="category-legend">'+listed.map(([name,value],index)=>'<li><span style="--dot:'+colors[index]+'">'+h(name)+'</span><strong>'+fmt(value)+'</strong></li>').join('')+'</ul></div>';
+    '<ul class="category-legend">'+listed.map(([name,value])=>'<li>'+categoryInline(name)+'<strong>'+fmt(value)+'</strong></li>').join('')+'</ul></div>';
 }
 function changeMonth(month, step) {
   const date = civil(month+'-01');
@@ -276,7 +334,7 @@ function home() {
     button(state.showIncome?'+ Aggiungi movimento':'+ Aggiungi spesa','edit-entry','','primary hero-action')+'</section>'+
     (limits.total || catBudgets.length ? card('Budget',
       (limits.total?budgetLine('Budget mensile',expense,limits.total):'')+
-      catBudgets.map(([name,limit])=>budgetLine(h(name),sum(expenses.filter(row=>row.category===name)),limit)).join('')):'')+
+      catBudgets.map(([name,limit])=>budgetLine(categoryInline(name),sum(expenses.filter(row=>row.category===name)),limit)).join('')):'')+
     (current||completed?'<div class="grid">'+card('Media giornaliera','<strong>'+fmt(sum(elapsedExpenses)/days)+'</strong>')+
       (current&&state.showForecast&&now<periodBounds(periods.month)[1]?card('Previsione fine mese',privacyActive?'<strong>'+fmt(0)+'</strong>':
         forecast===null?empty('Servono almeno tre giorni e una spesa occasionale.'):
@@ -435,8 +493,8 @@ function editEntry(id, duplicate = false, template = null) {
     const names=categoriesFor(form.elements.type.value);
     const current=form.elements.type.value===item.type?item.category:'';
     categoriesGrid.innerHTML = names.slice(0,6).map(name =>
-      '<button type="button" class="category-tile" data-category="'+h(name)+'" aria-pressed="false"><span aria-hidden="true">'+
-      h(categoryEmoji(name))+'</span>'+h(name)+'</button>').join('');
+      '<button type="button" class="category-tile" data-category="'+h(name)+'" aria-pressed="false">'+
+      categoryBadge(name)+h(name)+'</button>').join('');
     form.elements.category.required=true;
     form.elements.category.innerHTML=options([['','Scegli categoria'],...[...new Set([...names,current].filter(Boolean))].map(name=>[name,categoryLabel(name)])],current);
     syncSelection(true);
@@ -692,7 +750,7 @@ function plans() {
       '<div class="actions">'+button('Aggiungi risparmio','add-goal-savings',goal.id)+rowMenu('Azioni per '+goal.name,button('Modifica','edit-goal',goal.id))+'</div></article>';
   }).join(''):'';
   const limits = limitsForMonth(periods.month);
-  const budgets=Object.entries(limits.categories).filter(([,amount])=>amount>0).map(([name,value])=>'<div class="row"><span>'+h(name)+'</span><strong>'+fmt(value)+'</strong></div>').join('');
+  const budgets=Object.entries(limits.categories).filter(([,amount])=>amount>0).map(([name,value])=>'<div class="row">'+categoryInline(name)+'<strong>'+fmt(value)+'</strong></div>').join('');
   return heading('Pianifica')+(state.showCalendar?planningCalendar():'')+(pending.length?card('Da confermare',pendingRecurringCard(pending)):'')+card('Ricorrenti',button('+ Ricorrente','edit-rec','','primary')+
     (repeats?'<div class="list">'+repeats+'</div>':empty('Nessun ricorrente.')))+installmentCard()+
     '<div class="grid">'+card('Budget mensili',monthSelect('period-month',periods.month)+empty(limits.total?'Budget complessivo '+fmt(limits.total):'Budget complessivo non impostato')+
@@ -949,7 +1007,7 @@ function stats() {
         if (row.category!==name) continue;
         sub.set(row.subcategory,(sub.get(row.subcategory)??0)+Math.round(row.amount*100));
       }
-      return '<details><summary>'+h(name)+' \u00b7 '+fmt(amount)+'</summary>'+bar(amount,all.expense)+
+      return '<details class="category-stat"><summary>'+categoryInline(name)+' <span class="category-stat-amount">'+fmt(amount)+'</span></summary>'+bar(amount,all.expense)+
         [...sub].map(([label,cents])=>'<div class="row"><span>'+h(label||'Senza sottocategoria')+'</span><strong>'+fmt(cents/100)+'</strong></div>').join('')+'</details>';
     }).join(''):empty('Nessuna spesa nel periodo.'));
   } else if (statsTab==='timeline') {
@@ -967,7 +1025,7 @@ function stats() {
       const second=categories.get(name)??0;
       const difference=(Math.round(first*100)-Math.round(second*100))/100;
       const change=!privacyActive&&second?percent.format(difference/second):'';
-      return '<div class="row"><strong>'+h(name)+'</strong><span>'+fmt(first)+' / '+fmt(second)+'</span>'+
+      return '<div class="row"><strong>'+categoryInline(name)+'</strong><span>'+fmt(first)+' / '+fmt(second)+'</span>'+
         '<span class="sub">'+fmt(difference)+(change?' ('+h(change)+')':'')+'</span></div>';
     }).join('');
     content=card('Confronto spese',empty('Periodo: '+displayRange(from,to))+empty('Confronto: '+displayRange(otherFrom,otherTo))+
@@ -977,25 +1035,26 @@ function stats() {
   return headingAndControls+content;
 }
 function editLists() {
-  openForm('Aggiungi voce',select('list','Elenco',[['categories','Categorie uscite'],['incCategories','Categorie entrate'],['methods','Metodi di pagamento']],'categories')+
-    input('name','Nome','', 'required maxlength="500"')+input('emoji','Emoji facoltativa per la categoria','','maxlength="30"'),(draft,v)=>{
+  const form=openForm('Aggiungi voce',select('list','Elenco',[['categories','Categorie uscite'],['incCategories','Categorie entrate'],['methods','Metodi di pagamento']],'categories')+
+    input('name','Nome','', 'required maxlength="500"')+appearancePicker(),(draft,v)=>{
       const name=v.name.trim();
       requireData(name&&!draft[v.list].includes(name),'nome mancante o già presente');
       draft[v.list].push(name);
-      if(v.emoji.trim()&&v.list!=='methods') draft.customEmoji[name]=v.emoji.trim();
+      if(v.list!=='methods') saveCategoryAppearance(draft,name,v);
     });
+  bindAppearance(form);
 }
 function listSettings() {
   return ['categories','incCategories','methods'].map((key,i)=>
     '<details><summary>'+['Categorie uscite','Categorie entrate','Metodi di pagamento'][i]+'</summary><div class="list">'+
-    state[key].map(name=>'<div class="row settings-list-row"><span>'+h([key==='methods'?'':categoryEmoji(name),name].filter(Boolean).join(' '))+'</span>'+
+    state[key].map(name=>'<div class="row settings-list-row">'+(key==='methods'?'<span>'+h(name)+'</span>':categoryInline(name))+
       rowMenu('Azioni per '+name,button('Modifica','rename-list',JSON.stringify([key,name]))+
         (key==='categories'?button('Sottocategorie','edit-subcategories',name):'')+
         button('Rimuovi','remove-list',JSON.stringify([key,name]),'danger'))+'</div>').join('')+'</div></details>').join('');
 }
 function renameList(id) {
   const [key,name]=JSON.parse(id);
-  openForm('Modifica voce',input('name','Nome',name,'required maxlength="500"')+(key==='methods'?'':input('emoji','Emoji',state.customEmoji[name]??'','maxlength="30" placeholder="'+h(categoryEmoji(name))+'"')),(draft,v)=>{
+  const form=openForm('Modifica voce',input('name','Nome',name,'required maxlength="500"')+(key==='methods'?'':appearancePicker(name)),(draft,v)=>{
     const next=v.name.trim();
     requireData(next&&(next===name||!draft[key].includes(next)),'nome già presente');
     draft[key]=draft[key].map(value=>value===name?next:value);
@@ -1027,10 +1086,16 @@ function renameList(id) {
       Object.defineProperty(draft.budgets,next,{value:draft.budgets[name],enumerable:true,configurable:true,writable:true});
       delete draft.budgets[name];
     }
-    if(key!=='methods'&&next!==name) delete draft.customEmoji[name];
-    if(key!=='methods'&&v.emoji.trim()) draft.customEmoji[next]=v.emoji.trim();
-    if(key!=='methods'&&!v.emoji.trim()) delete draft.customEmoji[next];
+    if(key!=='methods'){
+      if(next!==name){
+        if(own(draft.customEmoji,name))draft.customEmoji[next]=draft.customEmoji[name];
+        delete draft.customEmoji[name];
+        delete draft.categoryAppearance[name];
+      }
+      saveCategoryAppearance(draft,next,v);
+    }
   });
+  bindAppearance(form,name);
 }
 function removeList(id) {
   const [key,name]=JSON.parse(id);
